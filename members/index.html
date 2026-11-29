@@ -1143,7 +1143,9 @@ function paintPicks(){
   if (!body) return;
   const day = ((ARCHIVE||{}).days||[]).find(d => d.date === PICKS_SEL);
   if (!day){ body.innerHTML = '<p class="sub">No board for that day.</p>'; return; }
-  let h = `<div class="tile-row">
+  // A board from before 4 October, where the public record starts, stays viewable, labelled
+  // as outside the record (Blair, 18 Nov). The text comes from the publisher.
+  let h = (day.record_note ? `<p class="sub record-note">${day.record_note}</p>` : '') + `<div class="tile-row">
     <div class="tile"><div class="tn">${day.wins}</div><div class="tl">winners</div></div>
     <div class="tile"><div class="tn">${day.scored!=null?day.scored:day.races}</div><div class="tl">picks</div></div>
     <div class="tile"><div class="tn">${day.win_pct}%</div><div class="tl">strike rate</div></div>
@@ -1343,7 +1345,9 @@ async function paintResults(){
     day = await r.json();
   } catch(e){ if (e && e.message === 'auth-lost') return; body.innerHTML = '<p class="sub">Couldn’t load that day.</p>'; return; }
   try { btcScoreDay(day); } catch(e){}   // score any Beat-the-Collect tips
-  let h = '';
+  // A day before 4 October, where the public record starts, stays viewable, labelled as
+  // outside the record (Blair, 18 Nov). The text comes from the publisher.
+  let h = day.record_note ? `<p class="sub record-note">${day.record_note}</p>` : '';
   (day.meetings||[]).forEach(m => {
     h += `<div class="track-band"><span class="track-name">${m.track}</span>
           <span class="track-cond">${m.country||''}</span></div>`;
@@ -1474,11 +1478,11 @@ function horseRead(h){
   let ours = '';
   const s = h.seen;
   if (s && s.n){
-    if (s.pick) ours = `We've made it our top pick ${s.pick} time${s.pick>1?'s':''} in the races we've covered.`;
-    else if (s.top3) ours = `We've had it in our top three ${s.top3} time${s.top3>1?'s':''} in our window, without putting it up as the pick.`;
-    else ours = `It's come under our eye ${s.n} time${s.n>1?'s':''} in our window; we've yet to fancy it.`;
+    if (s.pick) ours = `Since 4 October we've made it our top pick ${s.pick} time${s.pick>1?'s':''}.`;
+    else if (s.top3) ours = `Since 4 October we've had it in our top three ${s.top3} time${s.top3>1?'s':''}, without putting it up as the pick.`;
+    else ours = `Since 4 October it's come under our eye ${s.n} time${s.n>1?'s':''}; we've yet to fancy it.`;
   } else {
-    ours = "It hasn't run in a meeting we've rated yet.";
+    ours = "It hasn't run in a meeting we've rated since 4 October.";
   }
   return (form ? form + '. ' : '') + ours;
 }
