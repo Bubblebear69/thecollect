@@ -950,7 +950,9 @@ function nextToJump(d){
   const rows = [];
   (d.meetings||[]).forEach(m => (m.races||[]).forEach(r => {
     if (!r.start_time) return;
-    const t = new Date(d.date + 'T' + r.start_time);
+    // The real start instant when the payload carries one (a race that jumps after
+    // NZ midnight is on the next day); older data keeps the card date + clock time.
+    const t = r.start_at ? new Date(r.start_at) : new Date(d.date + 'T' + r.start_time);
     if (isNaN(t)) return;
     if (t.getTime() > now.getTime() - 120000)   // not long gone
       rows.push({t, track:m.track, race:r.race_no, pick:r.pick||{}});

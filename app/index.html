@@ -663,7 +663,7 @@ function hasAccess(){ return localStorage.getItem(LS.access) === 'yes'; }
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "eacf76d7c568";
+const SHELL_VERSION = "f177c141e85f";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -1053,13 +1053,27 @@ function nzNow(){
   catch(e){ return new Date(); }
 }
 function nextRace(d){
-  const now = nzNow(); let best = null;
+  // Each race's time-to-jump in ms. A race that carries its real start instant
+  // (start_at, UTC) is timed off that against the real clock, so a Perth or
+  // Darwin race at 00:30 NZ on the NEXT day counts down properly instead of
+  // reading as the earliest race of today and already gone. A race without one
+  // (older data) is read as before: today's NZ date plus its NZ clock time.
+  const now = nzNow(), real = Date.now(); let best = null;
   (d && d.meetings || []).forEach(m => (m.races||[]).forEach(r => {
     const st = (r.start_time||'').slice(0,5);
-    if (st.indexOf(':') < 0) return;
-    const parts = st.split(':'); const t = new Date(now);
-    t.setHours(+parts[0], +parts[1], 0, 0);
-    if (t >= now && (!best || t < best.t)) best = { t, m, r, st };
+    let ms = NaN, tag = '';
+    const at = r.start_at ? Date.parse(r.start_at) : NaN;
+    if (!isNaN(at)){
+      ms = at - real;
+      if (r.start_date_nz && r.start_date_nz !== localToday()) tag = ' tomorrow';
+    } else {
+      if (st.indexOf(':') < 0) return;
+      const parts = st.split(':'); const t = new Date(now);
+      t.setHours(+parts[0], +parts[1], 0, 0);
+      ms = t - now;
+    }
+    if (isNaN(ms) || ms < 0) return;
+    if (!best || ms < best.ms) best = { ms, m, r, st: st + tag };
   }));
   return best;
 }
@@ -1080,7 +1094,7 @@ function tickCountdown(){
     el.innerHTML = `<div class="cd-done">That's the card done for today — full results on the Results tab.</div>`;
     return;
   }
-  const ms = nr.t - nzNow(), p = nr.r.pick || {};
+  const ms = nr.ms, p = nr.r.pick || {};
   el.setAttribute('data-goto', nr.m.track);
   el.setAttribute('data-race', nr.r.race_no);
   el.innerHTML = `<div class="cd-live"><span class="cd-dot"></span>Next race</div>
