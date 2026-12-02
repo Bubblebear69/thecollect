@@ -663,7 +663,7 @@ function hasAccess(){ return localStorage.getItem(LS.access) === 'yes'; }
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "5a401fcdddbd";
+const SHELL_VERSION = "2204e26bc17b";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -947,7 +947,7 @@ const BUILTIN_DEMO = {
     { track: "Riccarton", country: "NZ", condition: "Heavy9", races: [
       { race_no:"R1", race_name:"Speight's Maiden Hurdles", distance:"3100m", start_time:"11:20:00",
         pick:{number:"2", horse:"Billy", confidence:"A", best_bet:true},
-        verdict:"Bet of the race — evidence and market point the same way.",
+        verdict:"Best bet — both of our models put this horse on top.",
         why:["A genuine finisher — quick through the closing stages.","The way this track is racing is a plus for it."] },
       { race_no:"R6", race_name:"Gold Club Rating 65", distance:"1600m", start_time:"14:22:00",
         pick:{number:"1", horse:"Don Pauly", confidence:"A", best_bet:false},
@@ -955,7 +955,7 @@ const BUILTIN_DEMO = {
         why:["Records the kind of closing speed that wins these.","The day's track lean suits its style."] },
       { race_no:"R8", race_name:"Zilco Rating 75", distance:"1400m", start_time:"15:32:00",
         pick:{number:"2", horse:"Shawshank", confidence:"B+", best_bet:true},
-        verdict:"Bet of the race — evidence and market point the same way.",
+        verdict:"Best bet — both of our models put this horse on top.",
         why:["Its best form is a cut above these rivals.","Comfortable on the heavy (5w from 15)."] },
       { race_no:"R10", race_name:"Group 1 Raceday Rating 75", distance:"1800m", start_time:"16:41:00",
         pick:{number:"3", horse:"Go Lotte", confidence:"B+", best_bet:false},
@@ -965,11 +965,11 @@ const BUILTIN_DEMO = {
     { track: "Flemington", country: "AUS", condition: "Good4", races: [
       { race_no:"R3", race_name:"Phar Lap 100th Birthday Hcp (Bm100)", distance:"2000m", start_time:"15:25:00",
         pick:{number:"1", horse:"Smokin' Romans", confidence:"A", best_bet:true},
-        verdict:"Bet of the race — evidence and market point the same way.",
+        verdict:"Best bet — both of our models put this horse on top.",
         why:["Ideally suited by the way the track is playing today.","Its best form is a cut above these rivals."] },
       { race_no:"R5", race_name:"Horses' Birthday Hcp (Bm78)", distance:"1410m", start_time:"16:35:00",
         pick:{number:"7", horse:"Cherish Me", confidence:"A+", best_bet:true},
-        verdict:"Best bet — our evidence model and the market both land on it.",
+        verdict:"Best bet: our evidence model and our original model agree.",
         why:["Has been competitive well above this grade.","Today's track pattern falls its way."] },
       { race_no:"R7", race_name:"Aurie's Star Hcp (G3)", distance:"1200m", start_time:"17:50:00",
         pick:{number:"2", horse:"Arkansaw Kid", confidence:"B", best_bet:false},
@@ -977,13 +977,13 @@ const BUILTIN_DEMO = {
         why:["Its class is a clear notch above most of these.","The current track bias is in its favour."] },
       { race_no:"R9", race_name:"VRC Sprint Hcp (Bm78)", distance:"1100m", start_time:"18:55:00",
         pick:{number:"11", horse:"Just Like Gaby", confidence:"A+", best_bet:true},
-        verdict:"Our strongest play here: the model and the market agree.",
+        verdict:"Both of our models land on this one.",
         why:["Its class is a clear notch above most of these.","The day's track lean suits its style."] },
     ]},
     { track: "Broome", country: "AUS", condition: "Good", races: [
       { race_no:"R1", race_name:"Dntl Code Hcp (C2)", distance:"1615m", start_time:"16:46:00",
         pick:{number:"5", horse:"Power To Rule", confidence:"A", best_bet:true},
-        verdict:"Bet of the race — evidence and market point the same way.",
+        verdict:"Best bet — both of our models put this horse on top.",
         why:["The current track bias is in its favour.","Proven on the good (2w from 17)."] },
       { race_no:"R3", race_name:"Divers Tavern Hcp (50+)", distance:"1100m", start_time:"18:04:00",
         pick:{number:"3", horse:"Dust Aside", confidence:"A+", best_bet:false},
@@ -1119,7 +1119,7 @@ function renderBestBets(){
   h += `<div class="detail-head"><div class="t">Today's Best Bets</div>
       <div class="m">${live.length} play${live.length===1?'':'s'} · ranked by bet rating</div></div>`;
   if (!bb.length){
-    h += `<div class="banner"><span>☕</span><div>No best bets flagged today — the engine only stars a pick when the evidence and the market line up. The full card is on the Today tab.</div></div>`;
+    h += `<div class="banner"><span>☕</span><div>No best bets today: the engine stars a pick only when both of our models put the same horse on top. The full card is on the Today tab.</div></div>`;
   } else {
     h += '<div class="bblist">';
     bb.forEach(({m,r}, i) => {

@@ -511,7 +511,7 @@ applyTrialOffer();
           (race.start_time ? ' · Jumps ' + race.start_time.slice(0,5) : '') + '</div>' +
         '<div class="pick"><div class="star"><svg width="18" height="18" viewBox="0 0 24 24" fill="#D4AF37"><path d="m12 2 3 6.9 7.6.6-5.8 5 1.8 7.4L12 18l-6.4 3.9 1.8-7.4-5.8-5 7.6-.6z"/></svg></div>' +
           '<div><div class="no">#' + pick.number + ' ' + pick.horse + '</div>' +
-          '<div class="why">' + (race.verdict ? race.verdict : 'Best bet — our evidence model and the market agree.') + '</div></div></div>';
+          '<div class="why">' + (race.verdict ? race.verdict : 'Best bet — both of our models put this horse on top.') + '</div></div></div>';
       if (race.why) body += '<p class="why-text">' + race.why + '</p>';
       body += '<a class="race-link" href="#join">See full reasoning &amp; today\'s Top 5 →</a></div>';
       document.getElementById('freeRace').innerHTML = media + body;
