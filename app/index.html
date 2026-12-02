@@ -663,7 +663,7 @@ function hasAccess(){ return localStorage.getItem(LS.access) === 'yes'; }
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "f177c141e85f";
+const SHELL_VERSION = "5a401fcdddbd";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -1041,7 +1041,9 @@ function raceVoid(r){
   let vr = String((r && r.void_reason)||'').toLowerCase();
   if (!vr && r && r.abandoned) vr = 'abandoned';
   if (!vr && (p.scratched === true || p.is_scratched === true || String(p.void_reason||'').toLowerCase() === 'scratched')) vr = 'scratched';
-  const label = vr==='transferred' ? 'Transferred' : vr==='scratched' ? 'Scratched' : 'Abandoned';
+  // A pick rated after the jump is not in our record (Blair's words; core/void.py RATED_AFTER_JUMP): a pick-level void like a scratching, so the race still ran.
+  if (!vr && String(p.void_reason||'').toLowerCase() === 'rated_after_jump') vr = 'rated_after_jump';
+  const label = vr==='transferred' ? 'Transferred' : vr==='scratched' ? 'Scratched' : vr==='rated_after_jump' ? 'Not in our record' : 'Abandoned';
   return { on: !!vr, reason: vr, label };
 }
 function liveBestBets(data){ return bestBets(data).filter(x => !raceVoid(x.r).on); }
@@ -1299,14 +1301,14 @@ function raceCard(r, m){
   const whys = (r.why||[]).slice(0,2);
   // One rule for every screen (raceVoid): abandoned / transferred meeting, or our pick scratched.
   const v = raceVoid(r), rvoid = v.on, vlabel = v.label;
-  return `<div class="r-card ${best?'best':''}${rvoid?' voided':''}${v.reason==='scratched'?' scr':''}" data-race-no="${esc(r.race_no)}">
+  return `<div class="r-card ${best?'best':''}${rvoid?' voided':''}${v.reason==='scratched'||v.reason==='rated_after_jump'?' scr':''}" data-race-no="${esc(r.race_no)}">
     <div class="r-top">
       <span class="r-no">${esc(r.race_no)}</span>
       <span class="r-name">${esc(r.race_name||'')}</span>
       ${rvoid ? '<span class="badge void">'+vlabel+'</span>' : ''}
       <span class="r-time tnum">${esc(hhmm(r.start_time))}</span>
     </div>
-    ${rvoid ? `<div class="void-note">${v.reason==='transferred' ? 'This race was transferred — it doesn’t count toward our win, place or exotic rates.' : v.reason==='scratched' ? 'Our top pick was scratched — this race doesn’t count toward our win, place or exotic rates.' : 'This race was abandoned — it doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
+    ${rvoid ? `<div class="void-note">${v.reason==='transferred' ? 'This race was transferred — it doesn’t count toward our win, place or exotic rates.' : v.reason==='scratched' ? 'Our top pick was scratched — this race doesn’t count toward our win, place or exotic rates.' : v.reason==='rated_after_jump' ? 'Not in our record: our pick was rated after the jump — it doesn’t count toward our win, place or exotic rates.' : 'This race was abandoned — it doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
     ${r.data_flag ? `<div class="dflag"><span class="dflag-b">👁 ${esc(r.data_flag.label)}</span><span class="dflag-n">${esc(r.data_flag.note)}</span></div>` : ''}
     <div class="r-runner">
       <div class="saddle tnum">${esc(p.number)}</div>
