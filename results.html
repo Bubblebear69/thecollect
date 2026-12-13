@@ -6,7 +6,7 @@
 <title>The Collect — every result, win or lose</title>
 <meta name="description" content="The Collect's public scoreboard: every published pick and every result, winners and losers shown at the same size. Nothing edited after the jump." />
 <meta property="og:title" content="The Collect — every result, win or lose" />
-<meta property="og:description" content="Every pick published before the jump. Every result shown after it. Winners and losers, same size." />
+<meta property="og:description" content="Every counted pick published before the jump. Every result shown after it. Winners and losers, same size." />
 <meta property="og:image" content="https://thecollect.nz/logo.png" />
 <meta property="og:url" content="https://thecollect.nz/results.html" />
 <link rel="icon" href="app/icon.svg" type="image/svg+xml" />
@@ -133,7 +133,7 @@
 <div class="head"><div class="wrap">
   <div class="kicker">The scoreboard</div>
   <h1>Every pick. Every result. <em>Win or lose.</em></h1>
-  <p class="sub">This is the whole pitch. Every selection is published before the race jumps,
+  <p class="sub">This is the whole pitch. Every counted selection is published before the race jumps,
     and every result goes up after it — the ones that lost shown exactly the same size as the
     ones that won. Nothing here is edited after the fact.</p>
   <div class="tiles" id="tiles"><div class="tile"><div class="n">—</div><div class="l">loading…</div></div></div>
@@ -228,7 +228,7 @@
       if(exo.first_four) parts.push(exo.first_four+' first-four'+(exo.first_four>1?'s':'')+' from our top 6 boxed');
       if(parts.length) note += 'Today alone: <b>'+parts.join('</b> and <b>')+'</b>. ';
       // "every pick above" only makes sense when collects are shown above — stay silent when empty.
-      note += 'Figures shown are the TAB dividend. Every pick above was published before the jump — and every loser is on the scoreboard too.';
+      note += 'Figures shown are the TAB dividend. Every counted pick above was published before the jump — and every loser is on the scoreboard too.';
     }
     document.getElementById('cnote').innerHTML = note;
   }
