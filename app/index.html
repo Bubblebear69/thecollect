@@ -666,7 +666,7 @@ function hasAccess(){ return localStorage.getItem(LS.access) === 'yes'; }
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "bf7f5b114a25";
+const SHELL_VERSION = "57b3c89d77fd";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -1179,11 +1179,18 @@ async function loadPicks(){
     const res = await fetch(state.api.replace(/\/+$/,'') + '/picks', {
       headers: state.token ? { 'Authorization': 'Bearer ' + state.token } : {},
     });
-    if (res.status === 401) return { ok:false, gate:'signin' };
+    if (res.status === 401){
+      // The device cap (3 per member, Blair 27-28 Dec) signed this phone out: say why on the sign-in screen.
+      let why = '';
+      try { why = ((await res.json()) || {}).error || ''; } catch (e) { /* not JSON */ }
+      state.signedOutElsewhere = why === 'signed_in_elsewhere';
+      return { ok:false, gate:'signin' };
+    }
     if (res.status === 402) return { ok:false, gate:'subscribe' };
     if (res.status === 404) return { ok:false, gate:'empty' };
     if (!res.ok) return { ok:false, gate:'error', detail:'Server error ' + res.status };
     state.demo = false;
+    state.signedOutElsewhere = false;
     state.data = await res.json();
     return { ok:true };
   } catch (e){
@@ -1435,7 +1442,8 @@ function renderGate(kind, preview){
     offline:  ['Can’t connect', 'Check your internet connection, then try again.'],
     unavailable: ['Can’t load today’s picks', 'We couldn’t load today’s picks just now. Retrying automatically - or tap Try again.'],
   };
-  const [title, sub] = titles[kind] || titles.error;
+  let [title, sub] = titles[kind] || titles.error;
+  if (kind === 'signin' && state.signedOutElsewhere) sub = 'You’ve been signed out because your account was signed in on another device. ' + sub;
 
   let h = topBar(true);
   h += '<div class="fade"><div class="hero">';

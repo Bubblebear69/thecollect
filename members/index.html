@@ -754,6 +754,7 @@ function renderAuthGate(){
     <img src="../logo.png" alt="" />
     <h1>Members only</h1>
     ${expired ? '<p id="linkExpired" role="status">That link has expired — send another.</p>' : ''}
+    ${signedOut && st.signed_out === 'another_device' ? '<p id="signedOutElsewhere" role="status">You’ve been signed out because your account was signed in on another device.</p>' : ''}
     <p>This is the full desk — every meeting, every race, the archive.
        Your subscription unlocks it: ${offer.lead}, then NZ$31.22/week (A$25 in Australia), GST incl., until you cancel.</p>
     <button id="goSub">${offer.button}</button>
