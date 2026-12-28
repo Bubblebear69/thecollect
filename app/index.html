@@ -693,7 +693,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "13e9a144b994";
+const SHELL_VERSION = "e326bf77c7fe";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -1108,6 +1108,32 @@ function nextRace(d){
     if (!best || ms < best.ms) best = { ms, m, r, st: st + tag };
   }));
   return best;
+}
+/* Where a tap on a meeting lands (Grant, 28 Dec): the next race still to run; before racing, Race 1;
+   once every race has jumped, the last race. Races are timed as nextRace() times them (start_at
+   against the real clock, else today's NZ clock time). An abandoned or transferred race never runs,
+   so it is skipped. Null (no times at all) keeps the old top-of-meeting landing. */
+function meetingLanding(m){
+  const races = ((m && m.races) || []).filter(r => {
+    const v = String(r.void_reason||'').toLowerCase();
+    return !r.abandoned && v !== 'abandoned' && v !== 'transferred';
+  });
+  const now = nzNow(), real = Date.now(); let timed = 0, last = null;
+  for (const r of races){
+    const st = (r.start_time||'').slice(0,5);
+    let ms = NaN;
+    const at = r.start_at ? Date.parse(r.start_at) : NaN;
+    if (!isNaN(at)) ms = at - real;
+    else if (st.indexOf(':') >= 0){
+      const parts = st.split(':'); const t = new Date(now);
+      t.setHours(+parts[0], +parts[1], 0, 0);
+      ms = t - now;
+    }
+    if (isNaN(ms)) continue;
+    timed++; last = r;
+    if (ms >= 0) return r.race_no;      // the card is in race order: the first one still to jump
+  }
+  return timed ? last.race_no : null;
 }
 function cdText(ms){
   if (ms <= 0) return 'now';
@@ -1685,9 +1711,8 @@ function resRow(r){
   else badge = `<span class="badge pending">${esc(r.time)||'to come'}</span>`;
   let t4 = '';
   if (r.settled && !r.void){
-    if (r.t4_win) t4 = '<span class="t4chip win">Top 4 ✓ won</span>';
-    else if (r.t4_place) t4 = '<span class="t4chip place">Top 4 ✓ placed</span>';
-    else t4 = '<span class="t4chip miss">Top 4 —</span>';
+    // Winner coverage only (Grant, 28 Dec): "Top 4 placed" is gone, not a meaningful measure.
+    t4 = r.t4_win ? '<span class="t4chip win">Top 4 ✓ won</span>' : '<span class="t4chip miss">Top 4 —</span>';
   }
   let exo = '';
   if (r.tri_got) exo += '<span class="gotchip">✓ Trifecta</span>';
@@ -1739,8 +1764,7 @@ function renderResults(){
       <div class="tally">
         <div class="cell"><div class="n tnum good">${t4.wins||0}</div><div class="l">Winners</div></div>
         <div class="cell"><div class="n tnum">${Math.round(t4.win_pct||0)}%</div><div class="l">Win strike</div></div>
-        <div class="cell"><div class="n tnum">${Math.round(t4.place_pct||0)}%</div><div class="l">Top-3 strike</div></div>
-      </div>`;
+      </div>`;   // no "Top-3 strike" for the top 4 (Grant, 28 Dec: not a meaningful statistic)
     if ((eg.trifecta||0) + (eg.first_four||0) > 0){
       h += `<div class="exo-got">🎟️ Today: <b>${eg.trifecta||0}</b> Trifecta${eg.trifecta===1?'':'s'} from our top 5 boxed · <b>${eg.first_four||0}</b> First 4${eg.first_four===1?'':'s'} from our top 6 boxed</div>`;
     }
@@ -2147,7 +2171,7 @@ document.addEventListener('click', async (e) => {
   else if (t.hasAttribute('data-meeting')) {
     const i = +t.getAttribute('data-meeting');
     state.view = { name:'meeting', idx:i };
-    renderMeeting(i);
+    renderMeeting(i, meetingLanding(state.data && state.data.meetings && state.data.meetings[i]));
   }
   else if (t.hasAttribute('data-bestbets')) {
     state.view = { name:'bestbets' };
