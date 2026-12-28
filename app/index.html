@@ -633,23 +633,44 @@ const LS = {
   access:'tc_access',
 };
 
-/* Founding access codes, stored as SHA-256 digests — the codes themselves
-   never appear in this file. Real subscriber auth arrives with payments;
-   this gate keeps the testing phase invite-only. */
+/* Invite codes, stored only as SHA-256 digests of the typed code (trimmed, upper-cased), in no
+   particular order. Every code is 8 characters drawn at random from a secure generator; nothing
+   here says who holds which. A browser remembers the digest of the code it was let in with, and
+   hasAccess() checks it against this list on every load, so taking a digest out locks that code out. */
 const ACCESS_DIGESTS = [
-  "6027735188474088b3f3068efe27b2dab3a538697e0f9a7ac5e98e44c08868ee",
-  "321e0ba4a0d68e5e5ceb3e01af8b76d61cb9481cfddeecb6b736420b305a568d",
-  "712bd1b83cd1e0527d0a9e292fcd9ad78e43584c8c40cd68b7a9ee91496d87f0",
-  "7f16c64c88ea3d1e6fcf854569251ef782ee26fdd4f2eac92c7c3be153b00b2b",
-  "e6c0861ba72118ac5965fb04180992bef087f39f1c2e6f35227407c90e9e59e2",
-  "c75a8a10f30e22e789e551550292ac5e5c8e504879e5783bff9b88764eed2343",
-  "20e041fd63c26fa22067e0670db51f70b2fd855e1ac9c54809690d432bbdc416",
-  "7a1dd469fec640c71fe087053a6e2fcc646e68ff593e5115a20a497cf7d4b4c5",
-  "b40f05ebec28a805d811804303c6d4eb83cb3ff78e113313b49ebe62035268ad",
-  "7f75d1d1c4abc92db374f61e87c1bc530b444b5e7e3dc68fa8861e1dd8789e77",
-  "51e389b5b93892316652f74c4684b479d21c5891fd52bbd47a80b7dc02686d19",  // founding tester, 26 Dec 2026
-  "e4833451b750aaa2d48f9978adca1bc129974e326c0f4ac395240bea71fdafd3",  // founding tester, 26 Dec 2026
-  "f91ab16df1c015c8f73a91b297aa3a4d0d560dc3e7e19c5c6f1a44bf2b75e388",  // founding tester, 26 Dec 2026
+  "f9d7de7e8321fa12c9cf6dbfad4e0d1f001d17694d0aa24c86efd1844a323a64",
+  "3ca370b6b686c3b3cf74c5a5f25cda715de9e069a4efd48b80bee2a27efbe137",
+  "b5b5e730d8e2c2cfd59620c93a45a5311a7eec3535393ac31bba596deb59eda1",
+  "a0b4030217b82582b553821287150d25f14403644ebf210c55fc274bc9efd100",
+  "084fbc1da6c98a37e08d642b621fdb2b09bfad3b062ab091e46157315344a9c2",
+  "ac1b3096010b9bc378d90919785144b5ba1bb46c873ad518b96a9988e9de9c92",
+  "2cdb5ce35ae87d501b4ca0c065ba941755bfd1b9426448baee218c2b856adda8",
+  "225a2d92c59ffe249757ca337b42e89a12c749b15ecfaa9631628ee52370b12c",
+  "ec5c0dd43285d10013cde304c7e88ffb2630e1374afe8cfed83eaad4493195fe",
+  "d16b4bbb783170bc6468b87ca19e32c8f775a489627b552314ba9efb3feb7753",
+  "e4833451b750aaa2d48f9978adca1bc129974e326c0f4ac395240bea71fdafd3",
+  "560919300582e0db70cfb44e443d4a80b7a2dbf803580b2fb445b3db2653efc5",
+  "aeb01519b854e82b7fac8dd54b64c4df2ff1bdbe5c46818fb21bf722bc966b31",
+  "c56fb6a7569836aac622b5f299a5138e3360c1c9d2e786e6be982d865f5ec234",
+  "a11de64d8f260080f202fd3034b8d0eb38f2e33ca3ad7d40f4914df350a6a49b",
+  "d48a1053a772fc11c0c9ac02526ec6b6e2710b87f15f45d648f285cd42f1cfde",
+  "51e389b5b93892316652f74c4684b479d21c5891fd52bbd47a80b7dc02686d19",
+  "c1c875538cb1cd9cec087ae116214d3745d8ccf682bb29e1959df9e8e1e62ae1",
+  "452d6cd1326af56e108c5c4d8a2e1aa0f8d7b24740859a18d0520b919afd9153",
+  "723e24e27fe08d311681d2be8a8cecb273f9a4a4872403ab809a416a973efa8f",
+  "290cdcae4282aa78f6fbd127b4f69be0deed67377550ef86865b2db79e230858",
+  "3e7bfd6f0430c6c66b9445f9712e12d589eff27e06894bb7fba058e6378dd887",
+  "8622474b26f5bb2baac7c2a20558c080793163ea98bcb8c8d5112b1be47c4138",
+  "913e6fdc0ecbbd1bd2577d9294eb2990fa2e211fcc577cad3615e9b4e00fba76",
+  "214316dd81bb8203d53aeb911aef94a9dac29cad34381ef1e1fb073029d79da0",
+  "e5ec9e6f29b0157e88fa905936073666252a159aa400cc434fb7e03d4cfe4e12",
+  "df0b4bdee4684ffc7f8ec5d7c592c6c3c0f9f46b54c91d25dd08c6d775294618",
+  "b097c67b9b610200f3fc9026b708bfa3e1afb8e17658f5f1e692db5ce0d545ea",
+  "665c638c811c9e07dd0c1e4a5169b8690263205ce504816ef19891be1eff8b56",
+  "f91ab16df1c015c8f73a91b297aa3a4d0d560dc3e7e19c5c6f1a44bf2b75e388",
+  "0788c3e46256c0172b14710e2aba47fe192e99e1459dff10ba98284563dff85f",
+  "6579e4e348d7b144f180a4d6ecd470475c50c09b2dd6f430b7a397fc5e383341",
+  "229a43fdc6fd66787f768385cc41676ee0b712366a340c45c23f7dbecdb8da04",
 ];
 async function checkAccess(code){
   const clean = (code||'').trim().toUpperCase();
@@ -657,16 +678,22 @@ async function checkAccess(code){
   try {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(clean));
     const hex = [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
-    return ACCESS_DIGESTS.includes(hex);
+    return ACCESS_DIGESTS.includes(hex) ? hex : false;   // the digest, so the browser can remember WHICH code let it in
   } catch(e){ return false; }   // needs a secure context (https)
 }
-function hasAccess(){ return localStorage.getItem(LS.access) === 'yes'; }
+// A remembered code counts only while its digest is still on the list. The old flag ('yes') names no code,
+// so a browser holding it sees the code screen again and the right code lets it straight back in.
+function hasAccess(){
+  let v = null;
+  try { v = localStorage.getItem(LS.access); } catch(e){ return false; }
+  return !!v && ACCESS_DIGESTS.includes(v);
+}
 
 /* ------------------------------------------ keep the data fresh, silently */
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "57b3c89d77fd";
+const SHELL_VERSION = "13e9a144b994";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -2103,8 +2130,9 @@ document.addEventListener('click', async (e) => {
     const code = ($('#acc')||{}).value || '';
     const msg = $('#amsg');
     if (msg){ msg.className='msg'; msg.textContent='Checking…'; }
-    if (await checkAccess(code)){
-      localStorage.setItem(LS.access, 'yes');
+    const ok = await checkAccess(code);
+    if (ok){
+      localStorage.setItem(LS.access, ok);   // the code's digest, re-checked on every load
       state.tab = 'today';
       renderTab();
     } else if (msg){
