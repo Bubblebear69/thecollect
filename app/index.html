@@ -693,7 +693,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "e326bf77c7fe";
+const SHELL_VERSION = "9d88bb47b1e1";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -1456,7 +1456,7 @@ function renderLanding(){
   h += `<div class="sell"><h3>What you get, every race day</h3><ul class="why">
     <li><b>Today's picks</b> — every meeting, with the best bets starred</li>
     <li><b>The full race guide</b> — a line on every runner, plus trifecta &amp; first-4 plays</li>
-    <li><b>Live results</b> — every collect as it lands, dividends included</li>
+    <li><b>Live results</b> — every race as it finishes, winning prices included</li>
     <li><b>The scoreboard</b> — strike rates, streaks and the day's biggest winner</li>
     <li><b>Tomorrow's early value</b> — get set before the market wakes up</li>
   </ul></div>`;
@@ -1723,7 +1723,7 @@ function resRow(r){
     ${r.void ? `<div class="res-note" style="color:var(--muted);font-size:12.5px;margin-top:4px">${r.void_reason==='rated_after_jump'?'Not in our record: rated after the jump — it doesn’t count toward our win, place or exotic rates.':r.void_reason==='abandoned'?'This race was abandoned — it doesn’t count toward our win, place or exotic rates.':r.void_reason==='transferred'?'This race was transferred — it doesn’t count toward our win, place or exotic rates.':'Our top pick was scratched — this race doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
     ${r.settled && (r.placings||[]).length ? `<div class="res-div">${
       r.placings.map(p => `${p.pos}. #${esc(p.number)} ${esc(p.horse)}${p.win_div?` $${(+p.win_div).toFixed(2)}`:(p.place_div?` ($${(+p.place_div).toFixed(2)})`:'')}`).join(' &nbsp;·&nbsp; ')
-    }${r.exotics && r.exotics.Trifecta ? ` &nbsp;·&nbsp; Trifecta $${(+r.exotics.Trifecta).toFixed(2)}` : ''}${r.exotics && r.exotics['First Four'] ? ` &nbsp;·&nbsp; First 4 $${(+r.exotics['First Four']).toFixed(2)}` : ''}</div>` : ''}
+    }${r.exotic_divs && r.exotic_divs.Trifecta ? ` &nbsp;·&nbsp; Trifecta $${(+r.exotic_divs.Trifecta).toFixed(2)}` : ''}${r.exotic_divs && r.exotic_divs['First Four'] ? ` &nbsp;·&nbsp; First 4 $${(+r.exotic_divs['First Four']).toFixed(2)}` : ''}</div>` : ''}
     ${exo ? `<div class="res-exo">${exo}</div>` : ''}
   </div>`;
 }
@@ -1851,6 +1851,27 @@ function weekBlock(wk){
   return h;
 }
 
+/* The level-stakes record of our published picks: members only (Blair, 28 Dec 2026). $1 on every
+   counted pick at the TAB win dividend, losers included, for each period, with the period and price
+   source stated. It names no bookmaker and links nowhere. */
+function levelStakesBlock(ls){
+  const ps = (ls && ls.periods) || [];
+  if (!ps.length) return '';
+  const money = v => (v < 0 ? '−$' : '$') + Math.abs(+v || 0).toFixed(2);
+  const pct = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(+v).toFixed(1) + '%';
+  const rows = ps.map(p => `<div class="res-row">
+      <div class="win-line"><span><b>${esc(p.label)}</b> · ${esc(prettyDate(p.from))} – ${esc(prettyDate(p.to))}</span></div>
+      <div class="win-line"><span>Picks / winners / strike</span><b class="tnum">${p.picks} / ${p.winners} / ${Math.round(p.strike_pct||0)}%</b></div>
+      <div class="win-line"><span>Staked ($1 each)</span><b class="tnum">${money(p.staked)}</b></div>
+      <div class="win-line"><span>Returned</span><b class="tnum">${money(p.returned)}</b></div>
+      <div class="win-line"><span>Profit / loss</span><b class="tnum">${money(p.profit)}</b></div>
+      <div class="win-line"><span>Profit on turnover</span><b class="tnum">${pct(p.pot_pct)}</b></div>
+      ${p.winners_without_dividend ? `<div class="win-line"><span>Winners with no dividend on record (counted as returning nothing)</span><b class="tnum">${p.winners_without_dividend}</b></div>` : ''}
+    </div>`).join('');
+  return `<div class="eyebrow">Level stakes — members only</div>${rows}
+    <div class="tmr-note">Every published pick is counted, losers included: $${ls.stake||1} on each at the ${esc(ls.price_source||'TAB win dividend')}. A pick that was scratched or whose race was abandoned is left out, as on the scoreboard. Figures run to ${esc(prettyDate(ls.to))}. ${esc(ls.note||"Past results don't predict future results.")}</div>`;
+}
+
 function renderWinners(){
   const d = state.data, sb = d.scoreboard, y = d.yesterday, wk = d.week;
   const todayLive = dayHasScored(sb);
@@ -1876,9 +1897,13 @@ function renderWinners(){
       <div class="win-line"><span>Days in a row with a winning pick</span><b class="tnum">${st.winner_days||0}</b></div>
       <div class="win-line"><span>Last 7 days — winners / top-3</span><b class="tnum">${Math.round((sb.t7||{}).win_pct||0)}% / ${Math.round((sb.t7||{}).place_pct||0)}%</b></div>
       <div class="win-line"><span>Last 30 days — winners / top-3</span><b class="tnum">${Math.round((sb.t30||{}).win_pct||0)}% / ${Math.round((sb.t30||{}).place_pct||0)}%</b></div>
+      ${(sb.t30||{}).avg_win_price ? `<div class="win-line"><span>Last 30 days — average TAB price of our winners</span><b class="tnum">$${(+sb.t30.avg_win_price).toFixed(2)}</b></div>` : ''}
       <div class="win-line"><span>Average winning price today</span><b class="tnum">$${(+(sb.avg_price||0)).toFixed(2)}</b></div>
     </div>`;
   }
+  // Members only: the level-stakes record is in the paid data alone (Blair, 28 Dec 2026), so it
+  // shows only to a signed-in member, and never on the public data.
+  if (d.level_stakes) h += levelStakesBlock(d.level_stakes);
   h += legal() + '</div>' + navBar();
   app().innerHTML = h;
   window.scrollTo(0,0);

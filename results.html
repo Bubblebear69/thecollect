@@ -197,6 +197,10 @@
     var h = '';
     h += tile((t30.win_pct!=null?t30.win_pct.toFixed(1):'—')+'%','win strike rate',
               'last 30 days · '+(t30.scored!=null?t30.scored:(t30.picks||0))+' picks', true);
+    // Beside the strike rate, the average TAB price of our winners (Blair, 28 Dec 2026). No stake,
+    // return or profit figure is ever on this page: those are for members only.
+    if(t30.avg_win_price) h += tile(money(t30.avg_win_price),'average winning price',
+              'our winners, last 30 days · TAB price');
     h += tile((t30.place_pct!=null?t30.place_pct.toFixed(1):'—')+'%','placed or better',
               'last 30 days');
     h += tile((t7.win_pct!=null?t7.win_pct.toFixed(1):'—')+'%','win strike rate',
@@ -271,14 +275,9 @@
             return s;
           }).join('  ·  ');
         }
+        // Exotic payouts are members only (Blair, 28 Dec 2026): this public page
+        // never shows them, and the public data no longer carries them.
         var exo='';
-        if(r.exotics){
-          var parts=[];
-          ['Quinella','Trifecta','First Four'].forEach(function(k){
-            if(r.exotics[k]!=null) parts.push(k+' <b>'+money(r.exotics[k])+'</b>');
-          });
-          if(parts.length) exo='<div class="rr-exo">'+parts.join('  ·  ')+'</div>';
-        }
         html += '<div class="rr '+c+'">'+
                 '<div class="rr-l">'+
                   '<div class="rr-h">'+esc(r.race_no)+(r.time?' · '+esc(r.time):'')+'</div>'+
