@@ -534,7 +534,7 @@ details.guide[open] summary::before{ transform:rotate(90deg); }
   background:linear-gradient(135deg, rgba(212,175,55,.09), var(--surface) 60%); }
 .br-rate{ flex:none; width:64px; text-align:center; }
 .br-num{ font-size:20px; font-weight:800; letter-spacing:-.5px; line-height:1; color:var(--accent); }
-.br-lab{ white-space:nowrap; font-size:8.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); margin-top:3px; }
+.br-lab{ white-space:normal; line-height:1.2; font-size:8.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); margin-top:3px; }
 .br-main{ flex:1; min-width:0; }
 .br-name{ font-weight:700; font-size:15.5px; letter-spacing:-.2px; display:flex; align-items:center; gap:7px; }
 .br-rank{ font-size:11px; font-weight:800; color:var(--faint); }
@@ -693,7 +693,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "28440de80dc4";
+const SHELL_VERSION = "add66beea286";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -1188,10 +1188,10 @@ function renderBestBets(){
   h += '<div class="fade">';
   h += `<div class="backbar"><button class="back" data-back>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>Today</button></div>`;
-  h += `<div class="detail-head"><div class="t">Today's Best Bets</div>
-      <div class="m">${live.length} play${live.length===1?'':'s'} · ranked by bet rating</div></div>`;
+  h += `<div class="detail-head"><div class="t">Today's Top Picks</div>
+      <div class="m">${live.length} Top Pick${live.length===1?'':'s'} · ranked by Top Pick score</div></div>`;
   if (!bb.length){
-    h += `<div class="banner"><span>☕</span><div>No best bets today: the engine stars a pick only when it's also our original model's top horse, with a grade of B+ or better. The full card is on the Today tab.</div></div>`;
+    h += `<div class="banner"><span>☕</span><div>No Top Picks today: the engine stars a pick only when it's also our original model's top horse, with a grade of B+ or better. The full card is on the Today tab.</div></div>`;
   } else {
     h += '<div class="bblist">';
     bb.forEach(({m,r}, i) => {
@@ -1199,7 +1199,7 @@ function renderBestBets(){
       const v = raceVoid(r);
       const rating = (p.bet_rating!=null) ? (+p.bet_rating).toFixed(1) : '—';
       h += `<button class="bb-row ${i===0 && !v.on?'top1':''}${v.on?' voided':''}" data-goto="${esc(m.track)}" data-race="${esc(r.race_no)}">
-        <div class="br-rate"><div class="br-num tnum">${esc(rating)}</div><div class="br-lab">Bet rating</div></div>
+        <div class="br-rate"><div class="br-num tnum">${esc(rating)}</div><div class="br-lab">Top Pick score</div></div>
         <div class="br-main">
           <div class="br-name">${v.on ? '' : `<span class="br-rank tnum">${i+1}.</span> `}#${esc(p.number||'')} ${esc(p.horse||'')}</div>
           <div class="br-meta">${v.on ? `<span class="badge void">${v.label}</span>` : ''}${esc(m.track)} · ${esc(r.race_no)} · ${esc(hhmm(r.start_time))} · ${esc(r.distance||'')}</div>
@@ -1285,7 +1285,7 @@ function renderHome(){
   h += topBar();
   h += '<div class="fade">';
   h += `<div class="hero-band">
-    <div class="hb-kicker">★ ${bb.length} best bet${bb.length===1?'':'s'} today</div>
+    <div class="hb-kicker">★ ${bb.length} Top Pick${bb.length===1?'':'s'} today</div>
     <div class="hb-title">Today's Picks</div>
     <div class="hb-date tnum">${esc(prettyDate(d.date))} · ${d.meeting_count||d.meetings.length} meetings · backed by evidence</div>
     <div class="hb-mark">${LOGO}</div>
@@ -1301,8 +1301,8 @@ function renderHome(){
   if (bb.length){
     h += `<button class="bb-btn-big" data-bestbets>
       <div class="bbb-l"><span class="star">★</span>
-        <div><div class="bbb-t">Today's Best Bets</div>
-          <div class="bbb-s">${bb.length} play${bb.length===1?'':'s'} · ranked by bet rating</div></div></div>
+        <div><div class="bbb-t">Today's Top Picks</div>
+          <div class="bbb-s">${bb.length} Top Pick${bb.length===1?'':'s'} · ranked by Top Pick score</div></div></div>
       <svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
     </button>`;
   }
@@ -1387,14 +1387,14 @@ function raceCard(r, m){
       ${rvoid ? '<span class="badge void">'+vlabel+'</span>' : ''}
       <span class="r-time tnum">${esc(hhmm(r.start_time))}</span>
     </div>
-    ${rvoid ? `<div class="void-note">${v.reason==='transferred' ? 'This race was transferred — it doesn’t count toward our win, place or exotic rates.' : v.reason==='scratched' ? 'Our top pick was scratched — this race doesn’t count toward our win, place or exotic rates.' : v.reason==='rated_after_jump' ? 'Not in our record: our pick was rated after the jump — it doesn’t count toward our win, place or exotic rates.' : 'This race was abandoned — it doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
+    ${rvoid ? `<div class="void-note">${v.reason==='transferred' ? 'This race was transferred — it doesn’t count toward our win, place or exotic rates.' : v.reason==='scratched' ? 'Our pick was scratched — this race doesn’t count toward our win, place or exotic rates.' : v.reason==='rated_after_jump' ? 'Not in our record: our pick was rated after the jump — it doesn’t count toward our win, place or exotic rates.' : 'This race was abandoned — it doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
     ${r.data_flag ? `<div class="dflag"><span class="dflag-b">👁 ${esc(r.data_flag.label)}</span><span class="dflag-n">${esc(r.data_flag.note)}</span></div>` : ''}
     <div class="r-runner">
       <div class="saddle tnum">${esc(p.number)}</div>
       <div class="r-id">
         <div class="r-horse">${esc(p.horse)}</div>
         <div class="r-tags">
-          ${best ? '<span class="tag best">★ Best bet</span>' : ''}
+          ${best ? '<span class="tag best">★ Top Pick</span>' : ''}
           ${val ? '<span class="tag value">Value</span>' : ''}
           ${p.firming ? '<span class="money-chip">💰 Money coming</span>' : ''}
           ${p.confidence_band ? `<span class="tag band-${esc(p.confidence_band.level)}">${esc(p.confidence_band.label)}</span>` : ''}
@@ -1524,7 +1524,7 @@ function renderGate(kind, preview){
     h += `<div class="stats-row">
       <div class="stat"><div class="n tnum">${preview.meetings||0}</div><div class="l">Meetings</div></div>
       <div class="stat"><div class="n tnum">${preview.races_rated||0}</div><div class="l">Races rated</div></div>
-      <div class="stat gold"><div class="n tnum">${preview.best_bets||0}</div><div class="l">Best bets</div></div>
+      <div class="stat gold"><div class="n tnum">${preview.best_bets||0}</div><div class="l">Top Picks</div></div>
     </div>`;
     if (preview.tracks && preview.tracks.length){
       h += '<div class="tracks">' + preview.tracks.slice(0,14).map(t=>`<span>${esc(t)}</span>`).join('') + '</div>';
@@ -1755,7 +1755,7 @@ function resRow(r){
   return `<div class="res-row ${won?'iswon':''}${r.void?' voided':''}">
     <div class="res-head"><span class="res-where">${esc(r.race_no)}</span><span class="res-time tnum">${esc(r.time)}</span>${badge}${t4}</div>
     ${r.pick ? `<div class="res-pick">Our pick: <b>${esc(r.pick)}</b>${r.best_bet?' <span class="star">★</span>':''}</div>` : ''}
-    ${r.void ? `<div class="res-note" style="color:var(--muted);font-size:12.5px;margin-top:4px">${r.void_reason==='rated_after_jump'?'Not in our record: rated after the jump — it doesn’t count toward our win, place or exotic rates.':r.void_reason==='abandoned'?'This race was abandoned — it doesn’t count toward our win, place or exotic rates.':r.void_reason==='transferred'?'This race was transferred — it doesn’t count toward our win, place or exotic rates.':'Our top pick was scratched — this race doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
+    ${r.void ? `<div class="res-note" style="color:var(--muted);font-size:12.5px;margin-top:4px">${r.void_reason==='rated_after_jump'?'Not in our record: rated after the jump — it doesn’t count toward our win, place or exotic rates.':r.void_reason==='abandoned'?'This race was abandoned — it doesn’t count toward our win, place or exotic rates.':r.void_reason==='transferred'?'This race was transferred — it doesn’t count toward our win, place or exotic rates.':'Our pick was scratched — this race doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
     ${r.settled && (r.placings||[]).length ? `<div class="res-div">${
       r.placings.map(p => `${p.pos}. #${esc(p.number)} ${esc(p.horse)}${p.win_div?` $${(+p.win_div).toFixed(2)}`:(p.place_div?` ($${(+p.place_div).toFixed(2)})`:'')}`).join(' &nbsp;·&nbsp; ')
     }${r.exotic_divs && r.exotic_divs.Trifecta ? ` &nbsp;·&nbsp; Trifecta $${(+r.exotic_divs.Trifecta).toFixed(2)}` : ''}${r.exotic_divs && r.exotic_divs['First Four'] ? ` &nbsp;·&nbsp; First 4 $${(+r.exotic_divs['First Four']).toFixed(2)}` : ''}</div>` : ''}
@@ -1778,6 +1778,8 @@ function renderResults(){
       days.map(dd => `<option value="${esc(dd)}" ${dd===curDay?'selected':''}>${dd===today?'Today':esc(prettyDate(dd))}</option>`).join('')
     }</select></div>`;
   }
+  // Public results are the last 7 days only (Blair, 29 Dec 2026); older days are members only.
+  h += '<div class="res-days-note" style="color:var(--muted);font-size:12.5px;margin:2px 0 10px">Results here cover the last 7 days. Older days are for members.</div>';
   if (state.resDay && state.resDay !== today && !state.resCache[state.resDay]){
     h += state.resLoading
       ? `<div class="banner"><span>⏳</span><div>Loading ${esc(prettyDate(state.resDay))}…</div></div>`
@@ -1787,7 +1789,7 @@ function renderResults(){
   }
   if (dayHasScored(sb)){
     const t4 = sb.top4 || {}, eg = sb.exotics_got || {};
-    h += `<div class="eyebrow">Our top pick</div>
+    h += `<div class="eyebrow">Our pick</div>
       <div class="tally">
         <div class="cell"><div class="n tnum good">${sb.wins}<span class="sub-n">/${sb.scored!=null?sb.scored:sb.races}</span></div><div class="l">Winners</div></div>
         <div class="cell"><div class="n tnum">${Math.round(sb.win_pct)}%</div><div class="l">Win strike</div></div>

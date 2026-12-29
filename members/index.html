@@ -548,7 +548,7 @@ async function collectCard(){
     g.fillStyle = 'rgba(212,175,55,.14)'; g.strokeStyle = '#D4AF37'; g.lineWidth = 2;
     g.beginPath(); g.roundRect(90, 250, W-180, 520, 28); g.fill(); g.stroke();
     g.fillStyle = '#8FD9AE'; g.font = '800 22px sans-serif';
-    g.fillText((p.best_bet?'BEST BET':'TOP PICK') + ' · ' + feat.m.track + ' ' + feat.r.race_no, W/2, 320);
+    g.fillText((p.best_bet?'TOP PICK':'OUR PICK') + ' · ' + feat.m.track + ' ' + feat.r.race_no, W/2, 320);
     g.fillStyle = '#F0D078'; g.font = '800 74px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
     g.fillText('#' + p.number + ' ' + p.horse, W/2, 430);
     if (feat.r.verdict){
@@ -945,7 +945,7 @@ async function renderHome(){
     <li><b>We read how the race will be run.</b> Who leads, who's stuck wide,
       where the tempo pressure falls. The best horse doesn't win if it can't
       get the trip it needs — so we map that first.</li>
-    <li><b>We show when our two models agree.</b> A best bet is a race where
+    <li><b>We show when our two models agree.</b> A Top Pick is a race where
       our pick is also the top horse of our original, market-weighted model,
       with a grade of B+ or better. It marks agreement — it isn't a
       promise.</li>
@@ -1070,7 +1070,7 @@ function renderToday(){
         <span class="saddle saddle-lg s-pick">${p.number}</span>
         <div class="pick-body">
           <div class="pick-name">${p.horse}
-            ${p.best_bet ? '<span class="ribbon">BEST BET</span>' : ''}
+            ${p.best_bet ? '<span class="ribbon">TOP PICK</span>' : ''}
             ${p.firming ? '<span class="chip-money live-pulse">MONEY COMING</span>' : ''}
             ${p.confidence_band ? `<span class="band band-${p.confidence_band.level}">${p.confidence_band.label}</span>` : ''}</div>
           ${conf ? `<div class="pick-conf"><span class="conf-line">${CONF_TEXT[conf]||''}</span></div>` : ''}
@@ -1152,7 +1152,7 @@ function renderWeek(){
 /* Blair, 28 Dec 2026: archive.json, insights.json and results/ are no longer public files. Until this page reads
    them from the server (/paid/, the 18 Jan go-live), a missing file (404) shows this note, never an error or a
    blank. Any other failure keeps its own message. */
-const COMING_SOON = '<p class="sub coming-soon">Coming soon to the members page — your full history is in the app.</p>';
+const COMING_SOON = '<p class="sub coming-soon">Coming soon to the members page — the last 7 days are in the app.</p>';
 let PICKS_SEL = '';
 function renderArchive(){
   const days = (ARCHIVE||{}).days || [];

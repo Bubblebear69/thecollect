@@ -370,7 +370,7 @@
       if(h2) h2.textContent = abandoned ? 'The race was abandoned' : 'Our pick was scratched';
       document.getElementById('resultLede').innerHTML = abandoned
         ? 'This race was abandoned — it doesn’t count toward our win, place or exotic rates.'
-        : 'Our top pick was scratched — this race doesn’t count toward our win, place or exotic rates.';
+        : 'Our pick was scratched — this race doesn’t count toward our win, place or exotic rates.';
       var body = 'The card is below exactly as it was published' + (abandoned ? '' : ', our scratched pick struck through') +
         '. A voided race is never scored as a win or a loss for us.';
       if(!abandoned && r.placings && r.placings.length){
