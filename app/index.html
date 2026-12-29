@@ -230,6 +230,17 @@
   }
   .back:active { transform: scale(0.96); }
   .detail-head { margin: 12px 2px 6px; }
+  .race-nav { position: sticky; top: calc(env(safe-area-inset-top) + 62px); z-index: 15; display: flex; gap: 6px;
+    overflow-x: auto; padding: 6px 2px 8px; margin: 0 -2px 4px; background: var(--ink); scrollbar-width: none; }
+  .race-nav::-webkit-scrollbar { display: none; }
+  .rn-btn { flex: 0 0 auto; min-width: 44px; height: 36px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--text); font-weight: 700; font-size: 13px; position: relative; }
+  .rn-btn::before { content: ""; position: absolute; inset: -4px 0; }   /* 44px tall tap area */
+  .rn-btn.next { border-color: var(--turf, #D4AF37); color: var(--turf, #D4AF37); }
+  .rn-btn.on { background: var(--turf-soft, rgba(212,175,55,.15)); }
+  .rn-btn.void { opacity: .5; text-decoration: line-through; }
+  .m-next { color: var(--turf, #D4AF37); font-weight: 700; }
+  .m-next.done { color: var(--faint); font-weight: 600; }
   .detail-head .t { font-size: 24px; font-weight: 800; letter-spacing: -.5px; }
   .detail-head .m { font-size: 13px; color: var(--muted); margin-top: 3px; display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
 
@@ -407,6 +418,10 @@
 /* today's card: struck through, labelled, with a note — a scratched pick (.scr) strikes the horse only, the race still runs */
 .r-card.voided{ opacity:.72; }
 .r-card.voided:not(.scr) .r-name, .r-card.voided .r-horse{ text-decoration:line-through; color:var(--muted,#9bb0a4); }
+.r-time .tz{ font-size:9.5px; font-weight:800; letter-spacing:.06em; color:var(--faint,#8a94a0); margin-left:2px; }
+.r-card .scr-banner{ font-size:12.5px; line-height:1.45; margin:8px 0 4px; padding:9px 11px; border-radius:10px;
+  background:rgba(224,179,87,.12); border:1px solid rgba(224,179,87,.45); color:var(--text,#eaf2ec); }
+.r-card .scr-banner b{ font-weight:700; }
 .r-card .void-note{ font-size:12.5px; color:var(--muted,#9bb0a4); margin:6px 0 2px; line-height:1.45; }
 /* best bets list: struck through, unranked, not counted */
 .bb-row.voided{ opacity:.72; }
@@ -697,7 +712,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "a3746f3e7ba8";
+const SHELL_VERSION = "b9f60df30def";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -811,8 +826,8 @@ function bbTodayIndex(){
   // every horse racing today -> where, so saved horses surface automatically
   const idx = {};
   ((state.data||{}).meetings||[]).forEach(m => (m.races||[]).forEach(r => {
-    (r.runners||[]).forEach(g => { idx[(g.horse||'').toLowerCase()] = `${m.track} ${r.race_no} · ${hhmm(r.start_time)}`; });
-    if (r.pick) idx[(r.pick.horse||'').toLowerCase()] = `${m.track} ${r.race_no} · ${hhmm(r.start_time)}`;
+    (r.runners||[]).forEach(g => { idx[(g.horse||'').toLowerCase()] = `${m.track} ${r.race_no} · ${raceTime(r, shownDay())}`; });
+    if (r.pick) idx[(r.pick.horse||'').toLowerCase()] = `${m.track} ${r.race_no} · ${raceTime(r, shownDay())}`;
   }));
   return idx;
 }
@@ -1064,6 +1079,84 @@ function nzClock(iso){
   } catch(e){ return ''; }
 }
 
+// Times in the member's own time zone, with a small zone tag (review item 11, Blair 28 Dec 2026).
+// The device's zone; NZ when it can't be read.
+function memberTZ(){
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Pacific/Auckland'; }
+  catch(e){ return 'Pacific/Auckland'; }
+}
+// "NZT" in New Zealand; the Australian names (AEDT, AEST, ACDT, ACST, AWST) there; else the short name.
+function zoneTag(tz, ms){
+  tz = tz || memberTZ();
+  if (tz === 'Pacific/Auckland' || tz === 'NZ') return 'NZT';
+  try {
+    const p = new Intl.DateTimeFormat(tz.indexOf('Australia/') === 0 ? 'en-AU' : 'en-NZ',
+      { timeZone: tz, timeZoneName: 'short' }).formatToParts(new Date(ms == null || isNaN(ms) ? Date.now() : ms));
+    return (p.find(x => x.type === 'timeZoneName') || {}).value || '';
+  } catch(e){ return ''; }
+}
+// Minutes `tz` is ahead of UTC at the instant `ms` (daylight saving included).
+function tzOffsetMin(tz, ms){
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms));
+  const g = k => +((p.find(x => x.type === k) || {}).value);
+  return Math.round((Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute')) - ms) / 60000);
+}
+// An NZ clock time ("17:01") on an NZ date ("2026-12-28") as its real instant (ms); NaN without both.
+function nzLocalMs(dateISO, hm){
+  const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateISO || ''), t = /^(\d{1,2}):(\d{2})/.exec(hm || '');
+  if (!d || !t) return NaN;
+  const wall = Date.UTC(+d[1], +d[2] - 1, +d[3], +t[1], +t[2]);
+  let ms = wall - tzOffsetMin('Pacific/Auckland', wall) * 60000;
+  ms = wall - tzOffsetMin('Pacific/Auckland', ms) * 60000;          // right across a daylight-saving change
+  return ms;
+}
+// A race's real start: start_at when the data has it, else its NZ clock time on its NZ day.
+function raceMs(r, dateISO){
+  const at = r && r.start_at ? Date.parse(r.start_at) : NaN;
+  if (!isNaN(at)) return at;
+  return nzLocalMs((r && r.start_date_nz) || dateISO, (r && (r.start_time || r.time)) || '');
+}
+// An instant as clock time in the member's zone: "5:01pm".
+function localClock(ms, tz){
+  const p = new Intl.DateTimeFormat('en-NZ', { timeZone: tz || memberTZ(), hour: '2-digit', minute: '2-digit',
+    hourCycle: 'h23' }).formatToParts(new Date(ms));
+  const g = k => (p.find(x => x.type === k) || {}).value || '';
+  return time12(g('hour') + ':' + g('minute'));
+}
+// A race's start for display, in the member's zone. Falls back to the NZ clock time when it has no date.
+function raceTime(r, dateISO){
+  const ms = raceMs(r, dateISO);
+  return isNaN(ms) ? hhmm((r && (r.start_time || r.time)) || '') : localClock(ms);
+}
+// The same with its zone tag, for the race card: 5:01pm AEDT.
+function raceTimeTagged(r, dateISO){
+  const ms = raceMs(r, dateISO);
+  const t = isNaN(ms) ? hhmm((r && (r.start_time || r.time)) || '') : localClock(ms);
+  if (!t) return '';
+  return esc(t) + ' <span class="tz">' + esc(isNaN(ms) ? 'NZT' : zoneTag(null, ms)) + '</span>';
+}
+// Today's card date (race cards, Top Picks, blackbook).
+function shownDay(){
+  try { return (typeof state !== 'undefined' && state && (state.data || {}).date) || ''; }
+  catch(e){ return ''; }
+}
+// The day the Results tab is showing (its rows carry only a clock time).
+function resultsDay(){
+  try { return (typeof state !== 'undefined' && state && (state.resDay || (state.data || {}).date)) || ''; }
+  catch(e){ return ''; }
+}
+
+// Our pick scratched (review item 22, Blair 28 Dec 2026): say so on the card, and name the next best
+// on our ratings: the first contender that is not our pick (the contenders list carries runners only).
+function scratchBanner(r){
+  const p = (r && r.pick) || {};
+  const next = ((r && r.contenders) || []).find(c => c && c.number != null && String(c.number) !== String(p.number));
+  return '<div class="scr-banner"><b>Our pick #' + esc(p.number) + ' ' + esc(p.horse || '') + ' is scratched.</b>' +
+    (next ? ' Next best on our ratings is #' + esc(next.number) + ' ' + esc(next.horse || '') + '.' : '') +
+    ' This race doesn’t count toward our win, place or exotic rates.</div>';
+}
+
 // A winner's price (customer review item 3, 28 Dec 2026): the TAB win dividend when
 // the data has one above zero, else the published price. The data sends `price`;
 // `div` arrives with the members' level-stakes branch. Null when there is neither.
@@ -1149,6 +1242,37 @@ function nextRace(d){
    once every race has jumped, the last race. Races are timed as nextRace() times them (start_at
    against the real clock, else today's NZ clock time). An abandoned or transferred race never runs,
    so it is skipped. Null (no times at all) keeps the old top-of-meeting landing. */
+// The meetings list (review item 9, Blair 28 Dec 2026): New Zealand first, then Australia; inside each,
+// the meeting with the next race to jump first, and meetings that have finished last. Each carries its
+// next race to show "next: R3 2:38pm". Abandoned and transferred races are skipped.
+function meetingNext(m, nowMs){
+  const now = nowMs == null ? Date.now() : nowMs;
+  for (const r of ((m && m.races) || [])){
+    const v = String(r.void_reason||'').toLowerCase();
+    if (r.abandoned || v === 'abandoned' || v === 'transferred') continue;
+    const ms = raceMs(r, shownDay());
+    if (!isNaN(ms) && ms >= now) return { race: r, ms };
+  }
+  return null;
+}
+function meetingsInOrder(meetings, nowMs){
+  return (meetings || []).map((m, i) => ({ m, i, next: meetingNext(m, nowMs) }))
+    .sort((a, b) => ((a.m.country === 'NZ' ? 0 : 1) - (b.m.country === 'NZ' ? 0 : 1))
+                 || ((a.next ? a.next.ms : Infinity) - (b.next ? b.next.ms : Infinity))
+                 || (a.i - b.i));
+}
+
+// Results opens on the meeting of the race that finished most recently (review item 10).
+function latestResultTrack(res, dateISO){
+  let best = null, bestMs = -Infinity;
+  (res || []).forEach(r => {
+    if (!r.settled || r.void) return;
+    const ms = raceMs({ time: r.time }, dateISO);
+    if (!isNaN(ms) && ms >= bestMs){ bestMs = ms; best = r.track; }
+  });
+  return best;
+}
+
 function meetingLanding(m){
   const races = ((m && m.races) || []).filter(r => {
     const v = String(r.void_reason||'').toLowerCase();
@@ -1222,7 +1346,7 @@ function renderBestBets(){
         <div class="br-rate"><div class="br-num tnum">${esc(rating)}</div><div class="br-lab">Top Pick score</div></div>
         <div class="br-main">
           <div class="br-name">${v.on ? '' : `<span class="br-rank tnum">${i+1}.</span> `}#${esc(p.number||'')} ${esc(p.horse||'')}</div>
-          <div class="br-meta">${v.on ? `<span class="badge void">${v.label}</span>` : ''}${esc(m.track)} · ${esc(r.race_no)} · ${esc(hhmm(r.start_time))} · ${esc(r.distance||'')}</div>
+          <div class="br-meta">${v.on ? `<span class="badge void">${v.label}</span>` : ''}${esc(m.track)} · ${esc(r.race_no)} · ${esc(raceTime(r, shownDay()))} · ${esc(r.distance||'')}</div>
         </div>
         <div class="br-right"><div class="br-grade">${esc(p.confidence||'')}</div>${p.price?`<div class="br-price tnum">$${(+p.price).toFixed(2)}</div>`:''}</div>
       </button>`;
@@ -1328,13 +1452,14 @@ function renderHome(){
   }
 
   h += `<div class="eyebrow">All meetings</div><div class="m-list" data-mlist>`;
-  (d.meetings||[]).forEach((m, i) => {
+  meetingsInOrder(d.meetings).forEach(({ m, i, next }) => {
     const nb = meetingBB(m);
     h += `<button class="m-card" data-meeting="${i}">
       <span class="m-flag ${(m.country||'')==='NZ'?'nz':'aus'}">${esc(m.country||'')}</span>
       <div class="m-main">
         <div class="m-track">${esc(m.track)}</div>
-        <div class="m-meta"><span>${(m.races||[]).length} races</span><span class="going">${esc(goingText(m.condition)||'—')}</span></div>
+        <div class="m-meta"><span>${(m.races||[]).length} races</span><span class="going">${esc(goingText(m.condition)||'—')}</span>${
+          next ? `<span class="m-next">next: ${esc(next.race.race_no)} ${esc(localClock(next.ms))}</span>` : '<span class="m-next done">all run</span>'}</div>
       </div>
       <div class="m-right">
         ${nb ? `<span class="m-bb"><span class="star">★</span>${nb} best</span>` : ''}
@@ -1363,6 +1488,12 @@ function renderMeeting(idx, focusRace){
       <div class="t">${esc(m.track)}</div>
       <div class="m"><span class="m-flag">${esc(m.country||'')}</span><span class="going">${esc(goingText(m.condition)||'—')}</span><span>${(m.races||[]).length} races</span></div>
     </div>`;
+  // A row of race buttons that stays in view while scrolling (review item 8, Blair 28 Dec 2026).
+  if ((m.races||[]).length > 1){
+    const nx = meetingNext(m);
+    h += `<nav class="race-nav" aria-label="Races">${(m.races||[]).map(r =>
+      `<button class="rn-btn${nx && nx.race.race_no === r.race_no ? ' next' : ''}${raceVoid(r).on ? ' void' : ''}" data-jump="${esc(r.race_no)}">${esc(String(r.race_no).replace(/^R/i, 'R'))}</button>`).join('')}</nav>`;
+  }
   h += '<div class="r-list">';
   (m.races||[]).forEach(r => { h += raceCard(r, m); });
   h += '</div>';
@@ -1384,8 +1515,8 @@ function focusToRace(raceNo){
   const card = Array.from(document.querySelectorAll('.r-card'))
     .find(c => c.getAttribute('data-race-no') === want);
   if (!card) return false;
-  const bar = document.querySelector('header.bar');
-  const pad = (bar ? bar.getBoundingClientRect().height : 0) + 8;
+  const bar = document.querySelector('header.bar'), nav = document.querySelector('.race-nav');
+  const pad = (bar ? bar.getBoundingClientRect().height : 0) + (nav ? nav.getBoundingClientRect().height : 0) + 8;
   window.scrollTo(0, Math.max(0, docTop(card) - pad));
   card.classList.add('focus');
   setTimeout(() => { card.classList.remove('focus'); }, 2600);
@@ -1405,9 +1536,10 @@ function raceCard(r, m){
       <span class="r-no">${esc(r.race_no)}</span>
       <span class="r-name">${esc(r.race_name||'')}</span>
       ${rvoid ? '<span class="badge void">'+vlabel+'</span>' : ''}
-      <span class="r-time tnum">${esc(hhmm(r.start_time))}</span>
+      <span class="r-time tnum">${raceTimeTagged(r, shownDay())}</span>
     </div>
-    ${rvoid ? `<div class="void-note">${v.reason==='transferred' ? 'This race was transferred — it doesn’t count toward our win, place or exotic rates.' : v.reason==='scratched' ? 'Our pick was scratched — this race doesn’t count toward our win, place or exotic rates.' : v.reason==='rated_after_jump' ? 'Not in our record: our pick was rated after the jump — it doesn’t count toward our win, place or exotic rates.' : 'This race was abandoned — it doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
+    ${v.reason==='scratched' ? scratchBanner(r) : ''}
+    ${rvoid && v.reason!=='scratched' ? `<div class="void-note">${v.reason==='transferred' ? 'This race was transferred — it doesn’t count toward our win, place or exotic rates.' : v.reason==='scratched' ? '' : v.reason==='rated_after_jump' ? 'Not in our record: our pick was rated after the jump — it doesn’t count toward our win, place or exotic rates.' : 'This race was abandoned — it doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
     ${r.data_flag ? `<div class="dflag"><span class="dflag-b">👁 ${esc(r.data_flag.label)}</span><span class="dflag-n">${esc(r.data_flag.note)}</span></div>` : ''}
     <div class="r-runner">
       <div class="saddle tnum">${esc(p.number)}</div>
@@ -1773,7 +1905,7 @@ function resRow(r){
   if (r.tri_got) exo += '<span class="gotchip">✓ Trifecta</span>';
   if (r.ff_got) exo += '<span class="gotchip">✓ First 4</span>';
   return `<div class="res-row ${won?'iswon':''}${r.void?' voided':''}">
-    <div class="res-head"><span class="res-where">${esc(r.race_no)}</span><span class="res-time tnum">${esc(time12(r.time))}</span>${badge}${t4}</div>
+    <div class="res-head"><span class="res-where">${esc(r.race_no)}</span><span class="res-time tnum">${esc(raceTime({ time: r.time }, resultsDay()))}</span>${badge}${t4}</div>
     ${r.pick ? `<div class="res-pick">Our pick: <b>${esc(r.pick)}</b>${r.best_bet?' <span class="star">★</span>':''}</div>` : ''}
     ${r.void ? `<div class="res-note" style="color:var(--muted);font-size:12.5px;margin-top:4px">${r.void_reason==='rated_after_jump'?'Not in our record: rated after the jump — it doesn’t count toward our win, place or exotic rates.':r.void_reason==='abandoned'?'This race was abandoned — it doesn’t count toward our win, place or exotic rates.':r.void_reason==='transferred'?'This race was transferred — it doesn’t count toward our win, place or exotic rates.':'Our pick was scratched — this race doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
     ${r.settled && (r.placings||[]).length ? `<div class="res-div">${
@@ -1792,7 +1924,7 @@ function renderResults(){
   const curDay = state.resDay || today;
   let h = topBar();
   h += '<div class="fade">';
-  h += `<div class="datehead"><div class="d">Results</div><div class="c tnum">${esc(prettyDate(rd.date))}</div></div>`;
+  h += `<div class="datehead"><div class="d">Results</div><div class="c tnum">${esc(prettyDate(rd.date))} · times ${esc(zoneTag())}</div></div>`;
   if (days.length > 1){
     h += `<div class="msel"><label>Day</label><select onchange="pickDay(this.value)">${
       days.map(dd => `<option value="${esc(dd)}" ${dd===curDay?'selected':''}>${dd===today?'Today':esc(prettyDate(dd))}</option>`).join('')
@@ -1826,6 +1958,12 @@ function renderResults(){
       h += `<div class="exo-got">🎟️ Today: <b>${eg.trifecta||0}</b> Trifecta${eg.trifecta===1?'':'s'} from our top 5 boxed · <b>${eg.first_four||0}</b> First 4${eg.first_four===1?'':'s'} from our top 6 boxed</div>`;
     }
   }
+  // Before today's first result, open on yesterday (once; the member can still pick Today).
+  if (!state.resDay && today && state.resAuto !== today && !res.some(r => r.settled)){
+    const prev = days.filter(dd => dd < today).sort().pop();
+    state.resAuto = today;
+    if (prev){ pickDay(prev); return; }
+  }
   if (!res.length){
     h += `<div class="banner"><span>⏳</span><div>Results appear here as each race settles through the day.</div></div>`;
     h += legal() + '</div>' + navBar();
@@ -1833,7 +1971,7 @@ function renderResults(){
   }
   const tracks = [...new Set(res.map(r => r.track))];
   let sel = state.resMeeting;
-  if (sel !== 'all' && !tracks.includes(sel)) sel = tracks[0];
+  if (sel !== 'all' && !tracks.includes(sel)) sel = latestResultTrack(res, rd.date) || tracks[0];
   h += `<div class="msel"><label>Meeting</label>
     <select onchange="pickMeeting(this.value)">
       ${tracks.map(t => `<option value="${esc(t)}" ${t===sel?'selected':''}>${esc(t)}</option>`).join('')}
@@ -2206,13 +2344,19 @@ async function boot(){
 }
 
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-tab],[data-meeting],[data-back],[data-bestbets],[data-settings],[data-theme-toggle],[data-refresh],[data-signin],[data-linkreq],[data-usecode],[data-subscribe],[data-showcode],[data-retry],[data-save-settings],[data-signout],[data-goto],[data-access],[data-bb],[data-bbdel],[data-bbnote],[data-bbnote-save]');
+  const t = e.target.closest('[data-tab],[data-meeting],[data-back],[data-bestbets],[data-settings],[data-theme-toggle],[data-refresh],[data-signin],[data-linkreq],[data-usecode],[data-subscribe],[data-showcode],[data-retry],[data-save-settings],[data-signout],[data-goto],[data-jump],[data-access],[data-bb],[data-bbdel],[data-bbnote],[data-bbnote-save]');
   if (!t) {
     if (e.target.id === 'scrim') closeSheet();
     return;
   }
 
-  if (t.hasAttribute('data-bb')) {
+  if (t.hasAttribute('data-jump')) {
+    e.preventDefault();
+    focusToRace(t.getAttribute('data-jump'));
+    document.querySelectorAll('.rn-btn.on').forEach(b => b.classList.remove('on'));
+    t.classList.add('on');
+  }
+  else if (t.hasAttribute('data-bb')) {
     e.preventDefault();
     bbToggle(t.getAttribute('data-bb'));
     t.classList.toggle('on');

@@ -1525,7 +1525,7 @@ function horseRead(h){
   let ours = '';
   const s = h.seen;
   if (s && s.n){
-    if (s.pick) ours = `Since 4 October we've made it our top pick ${s.pick} time${s.pick>1?'s':''}.`;
+    if (s.pick) ours = `Since 4 October we've made it our pick ${s.pick} time${s.pick>1?'s':''}.`;
     else if (s.top3) ours = `Since 4 October we've had it in our top three ${s.top3} time${s.top3>1?'s':''}, without putting it up as the pick.`;
     else ours = `Since 4 October it's come under our eye ${s.n} time${s.n>1?'s':''}; we've yet to fancy it.`;
   } else {

@@ -359,7 +359,7 @@
   function renderResult(d){
     var r = d.result || {};
     var pick = d.pick || {};
-    // Whole-race void (our top pick scratched, or race abandoned) — never a win or a loss.
+    // Whole-race void (our pick scratched, or race abandoned) — never a win or a loss.
     // Canonical marker is the top-level `void` flag (contract); also honour result.our_pick_outcome,
     // the pick marker, and an "abandoned" status (an abandoned race may carry no result).
     var vo = r.our_pick_outcome;
