@@ -693,7 +693,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "9d88bb47b1e1";
+const SHELL_VERSION = "28440de80dc4";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -977,7 +977,7 @@ const BUILTIN_DEMO = {
     { track: "Riccarton", country: "NZ", condition: "Heavy9", races: [
       { race_no:"R1", race_name:"Speight's Maiden Hurdles", distance:"3100m", start_time:"11:20:00",
         pick:{number:"2", horse:"Billy", confidence:"A", best_bet:true},
-        verdict:"Best bet — our pick is also our original model's top horse.",
+        verdict:"Top Pick — our pick is also our original model's top horse.",
         why:["A genuine finisher — quick through the closing stages.","The way this track is racing is a plus for it."] },
       { race_no:"R6", race_name:"Gold Club Rating 65", distance:"1600m", start_time:"14:22:00",
         pick:{number:"1", horse:"Don Pauly", confidence:"A", best_bet:false},
@@ -985,7 +985,7 @@ const BUILTIN_DEMO = {
         why:["Records the kind of closing speed that wins these.","The day's track lean suits its style."] },
       { race_no:"R8", race_name:"Zilco Rating 75", distance:"1400m", start_time:"15:32:00",
         pick:{number:"2", horse:"Shawshank", confidence:"B+", best_bet:true},
-        verdict:"Best bet — our pick is also our original model's top horse.",
+        verdict:"Top Pick — our pick is also our original model's top horse.",
         why:["Its best form is a cut above these rivals.","Comfortable on the heavy (5w from 15)."] },
       { race_no:"R10", race_name:"Group 1 Raceday Rating 75", distance:"1800m", start_time:"16:41:00",
         pick:{number:"3", horse:"Go Lotte", confidence:"B+", best_bet:false},
@@ -995,11 +995,11 @@ const BUILTIN_DEMO = {
     { track: "Flemington", country: "AUS", condition: "Good4", races: [
       { race_no:"R3", race_name:"Phar Lap 100th Birthday Hcp (Bm100)", distance:"2000m", start_time:"15:25:00",
         pick:{number:"1", horse:"Smokin' Romans", confidence:"A", best_bet:true},
-        verdict:"Best bet — our pick is also our original model's top horse.",
+        verdict:"Top Pick — our pick is also our original model's top horse.",
         why:["Ideally suited by the way the track is playing today.","Its best form is a cut above these rivals."] },
       { race_no:"R5", race_name:"Horses' Birthday Hcp (Bm78)", distance:"1410m", start_time:"16:35:00",
         pick:{number:"7", horse:"Cherish Me", confidence:"A+", best_bet:true},
-        verdict:"Best bet: our original model's top horse too.",
+        verdict:"Top Pick: our original model's top horse too.",
         why:["Has been competitive well above this grade.","Today's track pattern falls its way."] },
       { race_no:"R7", race_name:"Aurie's Star Hcp (G3)", distance:"1200m", start_time:"17:50:00",
         pick:{number:"2", horse:"Arkansaw Kid", confidence:"B", best_bet:false},
@@ -1013,7 +1013,7 @@ const BUILTIN_DEMO = {
     { track: "Broome", country: "AUS", condition: "Good", races: [
       { race_no:"R1", race_name:"Dntl Code Hcp (C2)", distance:"1615m", start_time:"16:46:00",
         pick:{number:"5", horse:"Power To Rule", confidence:"A", best_bet:true},
-        verdict:"Best bet — our pick is also our original model's top horse.",
+        verdict:"Top Pick — our pick is also our original model's top horse.",
         why:["The current track bias is in its favour.","Proven on the good (2w from 17)."] },
       { race_no:"R3", race_name:"Divers Tavern Hcp (50+)", distance:"1100m", start_time:"18:04:00",
         pick:{number:"3", horse:"Dust Aside", confidence:"A+", best_bet:false},
@@ -1043,6 +1043,22 @@ function gradeTier(g){ if (g && g[0] === 'A') return 'high'; if (g === 'B+') ret
 function tierLabel(t){ return t === 'high' ? 'Confident' : t === 'solid' ? 'Solid' : 'Fair'; }
 function isValue(v){ v = (v||'').toLowerCase(); return v.includes('value') || v.includes('overs') || v.includes('market'); }
 function hhmm(t){ return (t||'').slice(0,5); }
+
+// A winner's price (customer review item 3, 28 Dec 2026): the TAB win dividend when
+// the data has one above zero, else the published price. The data sends `price`;
+// `div` arrives with the members' level-stakes branch. Null when there is neither.
+function winPrice(w){
+  if (!w) return null;
+  const d = +w.div, p = +w.price;
+  if (isFinite(d) && d > 0) return d;
+  if (isFinite(p) && p > 0) return p;
+  return null;
+}
+
+// Track condition with a space before its number (item 16): "Good4" -> "Good 4".
+function goingText(s){
+  return String(s == null ? '' : s).replace(/^([A-Za-z]+)\s*(\d+)$/, '$1 $2');
+}
 
 function prettyDate(iso){
   if(!iso) return '';
@@ -1298,7 +1314,7 @@ function renderHome(){
       <span class="m-flag ${(m.country||'')==='NZ'?'nz':'aus'}">${esc(m.country||'')}</span>
       <div class="m-main">
         <div class="m-track">${esc(m.track)}</div>
-        <div class="m-meta"><span>${(m.races||[]).length} races</span><span class="going">${esc(m.condition||'—')}</span></div>
+        <div class="m-meta"><span>${(m.races||[]).length} races</span><span class="going">${esc(goingText(m.condition)||'—')}</span></div>
       </div>
       <div class="m-right">
         ${nb ? `<span class="m-bb"><span class="star">★</span>${nb} best</span>` : ''}
@@ -1325,7 +1341,7 @@ function renderMeeting(idx, focusRace){
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>All meetings</button></div>`;
   h += `<div class="detail-head">
       <div class="t">${esc(m.track)}</div>
-      <div class="m"><span class="m-flag">${esc(m.country||'')}</span><span class="going">${esc(m.condition||'—')}</span><span>${(m.races||[]).length} races</span></div>
+      <div class="m"><span class="m-flag">${esc(m.country||'')}</span><span class="going">${esc(goingText(m.condition)||'—')}</span><span>${(m.races||[]).length} races</span></div>
     </div>`;
   h += '<div class="r-list">';
   (m.races||[]).forEach(r => { h += raceCard(r, m); });
@@ -1454,11 +1470,12 @@ function renderLanding(){
     <li>Every result is published, <b>win or lose</b> — the scoreboard never hides a bad day.</li>
   </ul></div>`;
   h += `<div class="sell"><h3>What you get, every race day</h3><ul class="why">
-    <li><b>Today's picks</b> — every meeting, with the best bets starred</li>
+    <li><b>Today's picks</b> — every meeting, with our Top Picks starred</li>
     <li><b>The full race guide</b> — a line on every runner, plus trifecta &amp; first-4 plays</li>
     <li><b>Live results</b> — every race as it finishes, winning prices included</li>
     <li><b>The scoreboard</b> — strike rates, streaks and the day's biggest winner</li>
-    <li><b>Tomorrow's early value</b> — get set before the market wakes up</li>
+    ${'' /* Held until the Tomorrow tab is live (Blair, 26 Dec; as in Juan's #412). Approved wording for go-live:
+       <li><b>Tomorrow's early value</b> — our strongest picks for tomorrow, published the evening before</li> */}
   </ul></div>`;
   if (d.free_race && d.free_race.race){
     const fr = d.free_race;
@@ -1699,6 +1716,22 @@ async function pickDay(v){
   state.resLoading = false; renderResults();
 }
 
+// A Results row whose race has jumped but isn't settled yet says "awaiting result", not "upcoming"
+// (Second Check, 28 Dec 2026). Rows carry only the NZ clock time, so: a past day has started; today
+// compares the clock with NZ now ("24:05", after NZ midnight, belongs to the next NZ day).
+function raceStarted(r){
+  let day = '';
+  try { day = (typeof state !== 'undefined' && state && (state.resDay || (state.data || {}).date)) || ''; } catch(e){}
+  if (!day) return false;
+  const now = nzNow();
+  const pad = n => String(n).padStart(2, '0');
+  const today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  if (day < today) return true;
+  if (day > today) return false;
+  const m = /^(\d{1,2}):(\d{2})/.exec(r && r.time || '');
+  return !!m && (+m[1]) * 60 + (+m[2]) <= now.getHours() * 60 + now.getMinutes();
+}
+
 function resRow(r){
   const won = r.outcome === 'won';
   const p1 = (r.placings||[])[0];
@@ -1708,11 +1741,13 @@ function resRow(r){
   else if (won) badge = '<span class="badge won">WON</span>';
   else if (r.outcome === 'placed') badge = '<span class="badge placed">▲ placed</span>';
   else if (r.settled) badge = '<span class="badge missed">missed</span>';
-  else badge = `<span class="badge pending">${esc(r.time)||'to come'}</span>`;
+  else badge = raceStarted(r) ? '<span class="badge pending">awaiting result</span>' : '<span class="badge pending">upcoming</span>';
   let t4 = '';
   if (r.settled && !r.void){
     // Winner coverage only (Grant, 28 Dec): "Top 4 placed" is gone, not a meaningful measure.
-    t4 = r.t4_win ? '<span class="t4chip win">Top 4 ✓ won</span>' : '<span class="t4chip miss">Top 4 —</span>';
+    // Our pick won: the chip would only repeat it. Our pick missed but the winner was
+    // in our top 4: say exactly that, not "won" beside "missed" (review item 18).
+    if (!won) t4 = r.t4_win ? '<span class="t4chip win">winner in our top 4</span>' : '<span class="t4chip miss">Top 4 —</span>';
   }
   let exo = '';
   if (r.tri_got) exo += '<span class="gotchip">✓ Trifecta</span>';
@@ -1812,8 +1847,8 @@ function scoreBlock(sb, label){
     <div class="cell"><div class="n tnum">${Math.round(sb.place_pct)}%</div><div class="l">Ran top 3</div></div>
     <div class="cell"><div class="n tnum">${sb.wins}/${sb.scored!=null?sb.scored:sb.races}</div><div class="l">Picks won</div></div>
   </div>`;
-  if (sb.biggest && sb.biggest.div != null){
-    h += `<div class="win-hero"><div class="big">$${(+sb.biggest.div).toFixed(2)} winner</div>
+  if (winPrice(sb.biggest) != null){
+    h += `<div class="win-hero"><div class="big">$${winPrice(sb.biggest).toFixed(2)} winner</div>
       <div class="sub2"><b>${esc(sb.biggest.horse)}</b> saluted at ${esc(sb.biggest.race)}.</div>
       <div class="hb-mark">${LOGO}</div></div>`;
   }
@@ -1823,7 +1858,7 @@ function scoreBlock(sb, label){
   if ((sb.winners||[]).length){
     h += `<div class="eyebrow">${label} winning picks</div><div class="res-row">`;
     sb.winners.forEach(w => {
-      h += `<div class="win-line"><span class="who">${esc(w.horse)} <span class="res-time">${esc(w.race)}</span></span>${w.div!=null ? `<span class="paid tnum">$${(+w.div).toFixed(2)}</span>` : ''}</div>`;
+      h += `<div class="win-line"><span class="who">${esc(w.horse)} <span class="res-time">${esc(w.race)}</span></span>${winPrice(w)!=null ? `<span class="paid tnum">$${winPrice(w).toFixed(2)}</span>` : ''}</div>`;
     });
     h += `</div>`;
   }
@@ -1836,12 +1871,12 @@ function weekBlock(wk){
   h += `<div class="tally">
     <div class="cell"><div class="n tnum good">${wk.wins}</div><div class="l">Winners this week</div></div>
     <div class="cell"><div class="n tnum">${Math.round(wk.win_pct)}%</div><div class="l">Strike rate</div></div>
-    <div class="cell"><div class="n tnum">${(wk.best&&wk.best[0]&&wk.best[0].div!=null) ? '$'+(+wk.best[0].div).toFixed(2) : '—'}</div><div class="l">Biggest dividend</div></div>
+    <div class="cell"><div class="n tnum">${(wk.best&&winPrice(wk.best[0])!=null) ? '$'+winPrice(wk.best[0]).toFixed(2) : '—'}</div><div class="l">Biggest winning price</div></div>
   </div>`;
   if ((wk.best||[]).length){
     h += `<div class="res-row">`;
     wk.best.forEach(w => {
-      h += `<div class="win-line"><span class="who">${esc(w.horse)} <span class="res-time">${esc(w.race)} · ${esc(prettyDate(w.date).replace(/^\w+ /,''))}</span></span>${w.div!=null ? `<span class="paid tnum">$${(+w.div).toFixed(2)}</span>` : ''}</div>`;
+      h += `<div class="win-line"><span class="who">${esc(w.horse)} <span class="res-time">${esc(w.race)} · ${esc(prettyDate(w.date).replace(/^\w+ /,''))}</span></span>${winPrice(w)!=null ? `<span class="paid tnum">$${winPrice(w).toFixed(2)}</span>` : ''}</div>`;
     });
     h += `</div>`;
   }
@@ -1898,7 +1933,7 @@ function renderWinners(){
       <div class="win-line"><span>Last 7 days — winners / top-3</span><b class="tnum">${Math.round((sb.t7||{}).win_pct||0)}% / ${Math.round((sb.t7||{}).place_pct||0)}%</b></div>
       <div class="win-line"><span>Last 30 days — winners / top-3</span><b class="tnum">${Math.round((sb.t30||{}).win_pct||0)}% / ${Math.round((sb.t30||{}).place_pct||0)}%</b></div>
       ${(sb.t30||{}).avg_win_price ? `<div class="win-line"><span>Last 30 days — average TAB price of our winners</span><b class="tnum">$${(+sb.t30.avg_win_price).toFixed(2)}</b></div>` : ''}
-      <div class="win-line"><span>Average winning price today</span><b class="tnum">$${(+(sb.avg_price||0)).toFixed(2)}</b></div>
+      ${(+sb.avg_price > 0) ? `<div class="win-line"><span>Average winning price today</span><b class="tnum">$${(+sb.avg_price).toFixed(2)}</b></div>` : ''}
     </div>`;
   }
   // Members only: the level-stakes record is in the paid data alone (Blair, 28 Dec 2026), so it
@@ -1915,7 +1950,7 @@ function renderTomorrow(){
   let h = topBar();
   h += '<div class="fade">';
   h += `<div class="datehead"><div class="d">Tomorrow</div><div class="c">Early value</div></div>`;
-  h += `<div class="tmr-note">Our strongest early picks at today's fixed price — get set before the market wakes up. Early picks are provisional; the final pick locks at 8am local on race day. Early prices move; fixed-odds bets refund if your horse scratches.</div>`;
+  h += `<div class="tmr-note">Our strongest early picks at today's fixed price. Early picks are provisional; the final pick locks at 8am local on race day. Early prices move; fixed-odds bets refund if your horse scratches.</div>`;
   if (!tm.length){
     h += `<div class="banner"><span>🌅</span><div>Tomorrow's early picks are coming soon — today's picks lock at 8am local.</div></div>`;
   } else {

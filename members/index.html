@@ -1050,7 +1050,7 @@ function renderToday(){
            wireMeetPick(); return; }
 
   h += `<div class="track-band"><span class="track-name">${m.track}</span>
-        <span class="track-cond">${m.country||''} · ${m.condition||''}</span>
+        <span class="track-cond">${m.country||''} · ${String(m.condition||'').replace(/^([A-Za-z]+)\s*(\d+)$/, '$1 $2')}</span>
         <button class="print-btn" onclick="window.print()">⎙ Print sheet</button></div>`;
   (m.races||[]).forEach(r => {
     const p = r.pick || {};
@@ -1149,12 +1149,17 @@ function renderWeek(){
   page().innerHTML = h;
 }
 
+/* Blair, 28 Dec 2026: archive.json, insights.json and results/ are no longer public files. Until this page reads
+   them from the server (/paid/, the 18 Jan go-live), a missing file (404) shows this note, never an error or a
+   blank. Any other failure keeps its own message. */
+const COMING_SOON = '<p class="sub coming-soon">Coming soon to the members page — your full history is in the app.</p>';
 let PICKS_SEL = '';
 function renderArchive(){
   const days = (ARCHIVE||{}).days || [];
   let h = tabs();
   h += `<h2>Our resulted picks</h2><div class="sub">every board we've put up,
         settled and kept honestly — the record no tipster shows you</div>`;
+  if ((ARCHIVE||{}).missing){ page().innerHTML = h + COMING_SOON; return; }
   if (!days.length){
     page().innerHTML = h + '<p class="sub">The record builds itself daily — check back tomorrow.</p>';
     return;
@@ -1273,10 +1278,14 @@ async function renderStats(){
     '<div class="sub">where we shine — straight from our published record</div>';
   if (!INSIGHTS){
     page().innerHTML = h + '<p class="sub">Crunching the numbers…</p>';
-    try { INSIGHTS = await (await paidFetch('insights.json')).json(); }
+    try {
+      const r = await paidFetch('insights.json');
+      INSIGHTS = r.status === 404 ? { missing: true } : await r.json();
+    }
     catch(e){ if (e && e.message === 'auth-lost') return; INSIGHTS = {}; }
   }
   const s = INSIGHTS || {};
+  if (s.missing){ page().innerHTML = h + COMING_SOON; return; }
   if (!s.picks){ page().innerHTML = h + '<p class="sub">Not enough settled races yet — this fills out fast.</p>'; return; }
 
   const best = (s.horses||[])[0];
@@ -1345,7 +1354,7 @@ async function renderStats(){
 }
 
 /* ---------------------------------------------- results (all races) */
-let RES_DATES = null, RES_SEL = '';
+let RES_DATES = null, RES_SEL = '', RES_MISSING = false;
 async function renderResults(){
   let h = tabs() + '<h2>Race results</h2>' +
     '<div class="sub">every placing and dividend — today back 60 days</div>';
@@ -1353,10 +1362,12 @@ async function renderResults(){
     page().innerHTML = h + '<p class="sub">Loading dates…</p>';
     try {
       const r = await paidFetch('results/index.json');
-      RES_DATES = (await r.json()).dates || [];
+      if (r.status === 404){ RES_DATES = []; RES_MISSING = true; }
+      else RES_DATES = (await r.json()).dates || [];
       RES_SEL = RES_DATES[0] || '';
     } catch(e){ if (e && e.message === 'auth-lost') return; RES_DATES = []; }
   }
+  if (RES_MISSING){ page().innerHTML = h + COMING_SOON; return; }
   if (!RES_DATES.length){
     page().innerHTML = h + '<p class="sub">No results loaded yet.</p>'; return; }
   h += '<select class="meet-pick" id="resDate">';
@@ -1607,7 +1618,7 @@ async function boot(){
       paidFetch('archive.json').catch(e => { if (e && e.message === 'auth-lost') throw e; return null; }),
     ]);
     DATA = await a.json();
-    ARCHIVE = b && b.ok ? await b.json() : {days: []};
+    ARCHIVE = b && b.ok ? await b.json() : {days: [], missing: !!(b && b.status === 404)};
   } catch(e){
     if (e && e.message === 'auth-lost') return;   // gate already shown by paidFetch
     page().innerHTML = '<p class="sub" style="margin-top:40px">Couldn’t load — check your connection and refresh.</p>';

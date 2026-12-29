@@ -185,6 +185,15 @@
   function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
   function money(v){ return (v==null)?'':'$'+Number(v).toFixed(2); }
+  // A winner's price (review item 3): the TAB win dividend when above zero, else the
+  // published price. Null when there is neither.
+  function winPrice(w){
+    if(!w) return null;
+    var d=+w.div, p=+w.price;
+    if(isFinite(d) && d>0) return d;
+    if(isFinite(p) && p>0) return p;
+    return null;
+  }
 
   function tile(n,l,s,turf){
     return '<div class="tile'+(turf?' turf':'')+'"><div class="n">'+n+'</div>'+
@@ -197,17 +206,15 @@
     var h = '';
     h += tile((t30.win_pct!=null?t30.win_pct.toFixed(1):'—')+'%','win strike rate',
               'last 30 days · '+(t30.scored!=null?t30.scored:(t30.picks||0))+' picks', true);
-    // Beside the strike rate, the average TAB price of our winners (Blair, 28 Dec 2026). No stake,
-    // return or profit figure is ever on this page: those are for members only.
-    if(t30.avg_win_price) h += tile(money(t30.avg_win_price),'average winning price',
-              'our winners, last 30 days · TAB price');
+    // No average winning price, stake, return or profit figure is ever on this page: with picks and
+    // strike rate an average price gives our return, so it is for members only (Blair, 28 Dec 2026).
     h += tile((t30.place_pct!=null?t30.place_pct.toFixed(1):'—')+'%','placed or better',
               'last 30 days');
     h += tile((t7.win_pct!=null?t7.win_pct.toFixed(1):'—')+'%','win strike rate',
               'last 7 days · '+(t7.scored!=null?t7.scored:(t7.picks||0))+' picks');
     if(streak.winner_days) h += tile(streak.winner_days,'days on end','with at least one winner');
-    if(big && big.horse && big.div!=null) h += tile(money(big.div),'biggest dividend',
-              esc(big.horse)+' · '+money(big.div));
+    if(big && big.horse && winPrice(big)!=null) h += tile(money(winPrice(big)),'biggest winning price',
+              esc(big.horse)+' · '+money(winPrice(big)));
     document.getElementById('tiles').innerHTML = h;
   }
 
@@ -220,7 +227,7 @@
     } else {
       el.innerHTML = best.map(function(b){
         var when=''; try{ when = new Date((b.date||'').slice(0,10)+'T12:00:00').toLocaleDateString([], {weekday:'short', day:'numeric', month:'short'}); }catch(e){}
-        return '<div class="ccard"><div class="col">'+(b.div!=null?money(b.div):'—')+'</div>'+
+        return '<div class="ccard"><div class="col">'+(winPrice(b)!=null?money(winPrice(b)):'—')+'</div>'+
                '<div class="hz">'+esc(b.horse)+'</div>'+
                '<div class="mt">'+esc(b.race)+(when?' · '+when:'')+'</div></div>';
       }).join('');
@@ -232,7 +239,7 @@
       if(exo.first_four) parts.push(exo.first_four+' first-four'+(exo.first_four>1?'s':'')+' from our top 6 boxed');
       if(parts.length) note += 'Today alone: <b>'+parts.join('</b> and <b>')+'</b>. ';
       // "every pick above" only makes sense when collects are shown above — stay silent when empty.
-      note += 'Figures shown are the TAB dividend. Every counted pick above was published before the jump — and every loser is on the scoreboard too.';
+      note += 'Prices are the TAB winning price, or the TAB fixed price until it’s in. Every counted pick above was published before the jump — and every loser is on the scoreboard too.';
     }
     document.getElementById('cnote').innerHTML = note;
   }
