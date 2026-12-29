@@ -1,7 +1,7 @@
 {
   "name": "The Collect — Racing Picks",
   "short_name": "The Collect",
-  "description": "Today's winning picks, chosen by the numbers and proven every day. Powered by the Strategic Logic engine.",
+  "description": "Today's winning picks, chosen by the numbers and proven every day. Powered by The Collect engine.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

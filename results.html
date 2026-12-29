@@ -187,6 +187,22 @@
   function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
   function money(v){ return (v==null)?'':'$'+Number(v).toFixed(2); }
+  // One date and time style, NZ (review item 20, 28 Dec 2026): "Mon 28 Dec", "1:00pm", "Mon 28 Dec, 1:00pm".
+  function time12(t){
+    var m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+    if (!m) return String(t || '');
+    var h = (+m[1]) % 24;   // the feed keeps a race after NZ midnight as 24:05
+    return ((h % 12) || 12) + ':' + m[2] + (h >= 12 ? 'pm' : 'am');
+  }
+  function nzParts(iso){
+    var p = new Intl.DateTimeFormat('en-NZ', {timeZone:'Pacific/Auckland', weekday:'short', day:'numeric', month:'short',
+                                              hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date(iso));
+    var o = {}; p.forEach(function(x){ o[x.type] = x.value; });
+    return o;
+  }
+  function nzDay(iso){ var o = nzParts(iso); return o.weekday + ' ' + o.day + ' ' + o.month; }
+  function nzClock(iso){ var o = nzParts(iso); return time12(o.hour + ':' + o.minute); }
+  function nzWhen(iso){ return nzDay(iso) + ', ' + nzClock(iso); }
   // A winner's price (review item 3): the TAB win dividend when above zero, else the
   // published price. Null when there is neither.
   function winPrice(w){
@@ -228,7 +244,7 @@
       el.innerHTML = '<p class="muted">This week\'s collects will show here as races settle.</p>';
     } else {
       el.innerHTML = best.map(function(b){
-        var when=''; try{ when = new Date((b.date||'').slice(0,10)+'T12:00:00').toLocaleDateString([], {weekday:'short', day:'numeric', month:'short'}); }catch(e){}
+        var when=''; try{ when = nzDay((b.date||'').slice(0,10)+'T12:00:00+13:00'); }catch(e){}
         return '<div class="ccard"><div class="col">'+(winPrice(b)!=null?money(winPrice(b)):'—')+'</div>'+
                '<div class="hz">'+esc(b.horse)+'</div>'+
                '<div class="mt">'+esc(b.race)+(when?' · '+when:'')+'</div></div>';
@@ -289,7 +305,7 @@
         var exo='';
         html += '<div class="rr '+c+'">'+
                 '<div class="rr-l">'+
-                  '<div class="rr-h">'+esc(r.race_no)+(r.time?' · '+esc(r.time):'')+'</div>'+
+                  '<div class="rr-h">'+esc(r.race_no)+(r.time?' · '+esc(time12(r.time)):'')+'</div>'+
                   '<div class="rr-pick">Our pick: '+esc(r.pick)+'</div>'+
                   (r.void?'<div class="rr-res">'+(r.void_reason==='rated_after_jump'?'Not in our record: rated after the jump — it doesn\'t count toward our win, place or exotic rates.':r.void_reason==='abandoned'?'This race was abandoned — it doesn\'t count toward our win, place or exotic rates.':r.void_reason==='transferred'?'This race was transferred — it doesn\'t count toward our win, place or exotic rates.':'Our pick was scratched — this race doesn\'t count toward our win, place or exotic rates.')+'</div>':((res?'<div class="rr-res">'+res+'</div>':'')+ exo))+
                 '</div>'+
@@ -305,14 +321,14 @@
     renderTiles(d.scoreboard);
     renderCollects(d.week, d.scoreboard);
     var upd='';
-    try{ upd = new Date(d.generated_at).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}); }catch(e){}
+    try{ upd = nzWhen(d.generated_at); }catch(e){}
     document.getElementById('updated').textContent =
       'Live from the engine' + (upd?' — updated '+upd:'') +
       '. Trailing figures roll every day; the card below is the most recent settled meeting.';
 
     ALL = (d.results||[]).filter(function(r){ return r.settled; });
     if(d.date){
-      var dt=d.date; try{ dt=new Date((d.date||'').slice(0,10)+'T12:00:00').toLocaleDateString([], {weekday:'long', day:'numeric', month:'long'}); }catch(e){}
+      var dt=d.date; try{ dt=nzDay((d.date||'').slice(0,10)+'T12:00:00+13:00'); }catch(e){}
       document.getElementById('cardTitle').textContent = 'Every pick — '+dt;
     }
     if(ALL.length){

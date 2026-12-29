@@ -6,7 +6,7 @@
 <title>The Collect — racing picks proven in public</title>
 <meta name="description" content="Daily NZ & Australian racing selections from a rating engine that publishes every result, win or lose. Picks lock at 8am local on race day and never change after that. NZ$31.22/week (A$25 in Australia), GST incl." />
 <meta property="og:title" content="The Collect — racing picks proven in public" />
-<meta property="og:description" content="Every pick published. Every result shown. Win or lose. Powered by the Strategic Logic engine." />
+<meta property="og:description" content="Every pick published. Every result shown. Win or lose. Powered by The Collect engine." />
 <meta property="og:image" content="https://thecollect.nz/logo.png" />
 <meta property="og:url" content="https://thecollect.nz/" />
 <link rel="icon" href="app/icon.svg" type="image/svg+xml" />
@@ -56,7 +56,7 @@
   .nav-cta{display:flex;gap:10px;align-items:center}
   .login{font-size:14px;font-weight:600;color:var(--muted);padding:9px 6px}
   .login:hover{color:#fff}
-  .menu-btn{display:none;background:none;border:0;color:#fff;font-size:24px;cursor:pointer}
+  .menu-btn{display:none;background:none;border:0;color:#fff;font-size:24px;cursor:pointer;min-width:44px;min-height:44px}
 
   /* ---------- Hero ---------- */
   .hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
@@ -152,8 +152,8 @@
     width:100%;padding:13px 14px;border-radius:10px;font-size:15px;
     border:1px solid var(--line-2);background:rgba(5,8,6,.6);color:var(--text)}
   .join-box input::placeholder{color:var(--muted-2)}
-  .join-box .ck{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--muted)}
-  .join-box .ck input{margin-top:3px;flex:none}
+  .join-box .ck{display:flex;gap:10px;align-items:center;font-size:12.5px;color:var(--muted);min-height:44px;cursor:pointer}
+  .join-box .ck input{margin:0;flex:none;width:22px;height:22px;cursor:pointer}
   .join-box .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
   .join-box .refbox{display:flex;flex-direction:column;gap:10px}
   .join-box .fmini{font-size:12px;text-align:center;color:var(--muted-2);margin-top:2px}
@@ -161,8 +161,8 @@
   #joinDone p{font-size:14px;color:var(--muted);margin:0}
 
   /* ---------- FAQ ---------- */
-  .faq details{border-bottom:1px solid var(--line);padding:18px 4px}
-  .faq summary{font-weight:700;font-size:16px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px}
+  .faq details{border-bottom:1px solid var(--line);padding:8px 4px}
+  .faq summary{font-weight:700;font-size:16px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}
   .faq summary::after{content:"+";color:var(--green);font-size:20px}
   .faq details[open] summary::after{content:"\2013"}
   .faq details p{margin:10px 0 0;color:var(--muted);font-size:15px;max-width:760px}
@@ -331,7 +331,7 @@
       </div>
       <div class="join-box">
         <h3 data-trial="spot">Claim your founding spot</h3>
-        <p class="founding" data-trial="founding">Doors open soon — founding members get their first month free.</p>
+        <p class="founding" data-trial="founding">Doors open Monday 1 March — founding members get their first month free.</p>
         <form id="joinForm" novalidate>
           <input type="text" name="first_name" placeholder="First name" aria-label="First name" required maxlength="60" autocomplete="given-name" />
           <input type="email" name="email" placeholder="Email" aria-label="Email" required autocomplete="email" />
@@ -461,7 +461,7 @@ function trialOffer(now){
                                      refhead:REFERRAL_HEAD, refbody:REFERRAL_LINE,   // doors open: the paid rule under its heading (Blair, 8 Nov)
                                      share:'Getting on The Collect — free first month. Join with my link: ', freefrom:'Your first month is free. ' };
   return { cta:'Get first month free', lead:'First month free', thanks:"You're on the founding list.", launch:true,
-           band:'Founding members get their first month free.', spot:'Claim your founding spot', founding:'Doors open soon — founding members get their first month free.',
+           band:'Founding members get their first month free.', spot:'Claim your founding spot', founding:'Doors open Monday 1 March — founding members get their first month free.',
            refhead:REFERRAL_HEAD, refbody:REFERRAL_LINE,   // before doors open: the paid rule under its heading (Blair, 8 Nov)
            share:'Getting on The Collect before it opens — free first month. Join with my link: ', freefrom:'Your first month is free when doors open. ' };
 }
@@ -482,6 +482,22 @@ applyTrialOffer();
 </script>
 <script>
 (async function(){
+  // One date and time style, NZ (review item 20, 28 Dec 2026): "Mon 28 Dec", "1:00pm", "Mon 28 Dec, 1:00pm".
+  function time12(t){
+    var m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+    if (!m) return String(t || '');
+    var h = (+m[1]) % 24;   // the feed keeps a race after NZ midnight as 24:05
+    return ((h % 12) || 12) + ':' + m[2] + (h >= 12 ? 'pm' : 'am');
+  }
+  function nzParts(iso){
+    var p = new Intl.DateTimeFormat('en-NZ', {timeZone:'Pacific/Auckland', weekday:'short', day:'numeric', month:'short',
+                                              hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date(iso));
+    var o = {}; p.forEach(function(x){ o[x.type] = x.value; });
+    return o;
+  }
+  function nzDay(iso){ var o = nzParts(iso); return o.weekday + ' ' + o.day + ' ' + o.month; }
+  function nzClock(iso){ var o = nzParts(iso); return time12(o.hour + ':' + o.minute); }
+  function nzWhen(iso){ return nzDay(iso) + ', ' + nzClock(iso); }
   // A winner's price (review item 3): the TAB win dividend when above zero, else the
   // published price. Null when there is neither.
   function winPrice(w){
@@ -503,7 +519,7 @@ applyTrialOffer();
       const best = (w.best && w.best[0]) ? w.best[0] : null;
       document.getElementById('pBest').textContent = (winPrice(best) != null) ? '$' + winPrice(best).toFixed(2) : '—';
       let upd = '';
-      try { upd = new Date(d.generated_at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); } catch(e){}
+      try { upd = nzClock(d.generated_at); } catch(e){}
       document.getElementById('proofNote').textContent =
         'Live from the engine — last 7 days, ' + (w.scored != null ? w.scored : w.races) + ' races' + (upd ? ', updated ' + upd : '');
     }
@@ -519,7 +535,7 @@ applyTrialOffer();
         '<h3 class="track">' + escHtml(fr.track) + ' ' + escHtml(race.race_no) +
           (race.distance ? ' <span class="green" style="font-size:14px;font-weight:700">• ' + escHtml(race.distance) + '</span>' : '') + '</h3>' +
         '<div class="meta">' + (race.race_name ? escHtml(race.race_name) : '') +
-          (race.start_time ? ' · Jumps ' + escHtml(String(race.start_time).slice(0,5)) : '') + '</div>' +
+          (race.start_time ? ' · Jumps ' + escHtml(time12(race.start_time)) : '') + '</div>' +
         '<div class="pick"><div class="star"><svg width="18" height="18" viewBox="0 0 24 24" fill="#D4AF37"><path d="m12 2 3 6.9 7.6.6-5.8 5 1.8 7.4L12 18l-6.4 3.9 1.8-7.4-5.8-5 7.6-.6z"/></svg></div>' +
           '<div><div class="no">#' + escHtml(pick.number) + ' ' + escHtml(pick.horse) + '</div>' +
           '<div class="why">' + (race.verdict ? escHtml(race.verdict) : 'Top Pick — our pick is also our original model’s top horse.') + '</div></div></div>';

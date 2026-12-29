@@ -120,15 +120,19 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .brand .sub {
-    margin: 0; font-size: 11px; color: var(--muted); letter-spacing: .06em;
+    margin: 0; font-size: 10px; color: var(--muted); letter-spacing: .02em;
     text-transform: uppercase; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;   /* one line on a phone (item 13) */
   }
+  .brand > div:last-child { min-width: 0; }   /* lets the line shrink instead of pushing the buttons off */
   .icon-btn {
     width: 38px; height: 38px; flex: 0 0 auto; border-radius: 10px;
     background: var(--surface); border: 1px solid var(--line);
     display: grid; place-items: center; color: var(--muted);
   }
   .icon-btn:active { transform: scale(0.94); }
+  .icon-btn, .bb-btn { position: relative; }
+  .icon-btn::before, .bb-btn::before { content: ""; position: absolute; inset: -7px; }   /* 44px tap area (item 14) */
   .icon-btn svg { width: 19px; height: 19px; }
   .icon-btn.spin svg { animation: tcspin 0.9s linear infinite; }
   @keyframes tcspin { to { transform: rotate(360deg); } }
@@ -693,7 +697,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "add66beea286";
+const SHELL_VERSION = "a3746f3e7ba8";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -772,7 +776,7 @@ async function manualRefresh(btn){
   await refreshIfStale(true);
   const b = document.querySelector('[data-refresh]');
   if (b) b.classList.remove('spin');
-  const _g = (state.data||{}).generated_at; const g = _g ? new Date(_g).toLocaleTimeString('en-NZ',{timeZone:'Pacific/Auckland',hour:'numeric',minute:'2-digit'}) : '';
+  const _g = (state.data||{}).generated_at; const g = _g ? nzClock(_g) : '';
   toast(g ? `Up to date — engine data ${g}` : 'Up to date');
 }
 
@@ -1042,7 +1046,23 @@ function gradePct(g){ return GRADE_PCT[g] != null ? GRADE_PCT[g] : 55; }
 function gradeTier(g){ if (g && g[0] === 'A') return 'high'; if (g === 'B+') return 'solid'; return 'fair'; }
 function tierLabel(t){ return t === 'high' ? 'Confident' : t === 'solid' ? 'Solid' : 'Fair'; }
 function isValue(v){ v = (v||'').toLowerCase(); return v.includes('value') || v.includes('overs') || v.includes('market'); }
-function hhmm(t){ return (t||'').slice(0,5); }
+// One time style everywhere (review item 20, 28 Dec 2026): "5:01pm", never "17:01" or "5:01 PM".
+function time12(t){
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+  if (!m) return String(t || '');
+  const h = (+m[1]) % 24, ap = h >= 12 ? 'pm' : 'am';
+  return ((h % 12) || 12) + ':' + m[2] + ap;
+}
+function hhmm(t){ return time12(t); }
+// An instant as NZ clock time, in the same style: "1:00pm".
+function nzClock(iso){
+  try {
+    const p = new Intl.DateTimeFormat('en-NZ', { timeZone: 'Pacific/Auckland', hour: '2-digit', minute: '2-digit',
+                                                 hourCycle: 'h23' }).formatToParts(new Date(iso));
+    const g = k => (p.find(x => x.type === k) || {}).value || '';
+    return time12(g('hour') + ':' + g('minute'));
+  } catch(e){ return ''; }
+}
 
 // A winner's price (customer review item 3, 28 Dec 2026): the TAB win dividend when
 // the data has one above zero, else the published price. The data sends `price`;
@@ -1064,7 +1084,7 @@ function prettyDate(iso){
   if(!iso) return '';
   const p = iso.split('-'); if(p.length !== 3) return iso;
   const d = new Date(Date.UTC(+p[0], +p[1]-1, +p[2]));
-  const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const mons=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   return days[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + mons[d.getUTCMonth()];
 }
@@ -1452,7 +1472,7 @@ function renderLanding(){
     <div class="land-hero-bg"></div>
     <div class="land-hero-in">
       <div class="mark">${LOGO}</div>
-      <div class="eyebrow-k">Powered by the Strategic Logic engine</div>
+      <div class="eyebrow-k">Powered by The Collect engine</div>
       <h2>Every pick published.<br/>Every result shown. <span class="hl">Win or lose.</span></h2>
       <div class="tag">Real winners, picked by the numbers — proven in public, every single day.</div>
     </div>
@@ -1543,7 +1563,7 @@ function renderGate(kind, preview){
           <div class="msg" id="submsg"></div>`;
       } else {
         // Pre-launch: no live checkout — point to the founding list, never a dead pay button.
-        h += `<p class="hint" style="text-align:center">Doors open soon. Get on the founding list before then — your first month is free.</p>
+        h += `<p class="hint" style="text-align:center">Doors open Monday 1 March. Get on the founding list before then — your first month is free.</p>
           <a class="btn" href="https://thecollect.nz/#join">Join the founding list</a>`;
       }
       h += `<div style="text-align:center;margin-top:14px"><a href="#" data-showcode style="color:var(--faint,#8a94a0);font-size:13px">Already have an access code?</a></div>
@@ -1599,7 +1619,7 @@ function topBar(minimal){
   return `<header class="bar">
     <div class="brand">
       <div class="mark">${LOGO}</div>
-      <div><h1>The Collect</h1><p class="sub">powered by the Strategic Logic engine</p></div>
+      <div><h1>The Collect</h1><p class="sub">powered by The Collect engine</p></div>
     </div>
     <button class="icon-btn" data-refresh aria-label="Refresh">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
@@ -1654,7 +1674,7 @@ function renderBlackbook(){
       const running = today[e.horse.toLowerCase()];
       h += `<div class="res-row ${running?'iswon':''}">
         <div class="res-head"><span class="res-where">${esc(e.horse)}</span>
-          ${running ? `<span class="bbk-run">Runs today · ${esc(running)}</span>` : `<span class="res-time tnum">saved ${esc(e.added||'')}</span>`}
+          ${running ? `<span class="bbk-run">Runs today · ${esc(running)}</span>` : `<span class="res-time tnum">saved ${esc(prettyDate(e.added||''))}</span>`}
           <button class="bb-btn on" data-bbdel="${i}" aria-label="Remove">✕</button></div>
         <div class="res-div">${e.note ? esc(e.note) : '<i>no note yet</i>'} · <a href="#" data-bbnote="${i}" style="color:var(--turf,#D4AF37)">edit note</a></div>
       </div>`;
@@ -1753,7 +1773,7 @@ function resRow(r){
   if (r.tri_got) exo += '<span class="gotchip">✓ Trifecta</span>';
   if (r.ff_got) exo += '<span class="gotchip">✓ First 4</span>';
   return `<div class="res-row ${won?'iswon':''}${r.void?' voided':''}">
-    <div class="res-head"><span class="res-where">${esc(r.race_no)}</span><span class="res-time tnum">${esc(r.time)}</span>${badge}${t4}</div>
+    <div class="res-head"><span class="res-where">${esc(r.race_no)}</span><span class="res-time tnum">${esc(time12(r.time))}</span>${badge}${t4}</div>
     ${r.pick ? `<div class="res-pick">Our pick: <b>${esc(r.pick)}</b>${r.best_bet?' <span class="star">★</span>':''}</div>` : ''}
     ${r.void ? `<div class="res-note" style="color:var(--muted);font-size:12.5px;margin-top:4px">${r.void_reason==='rated_after_jump'?'Not in our record: rated after the jump — it doesn’t count toward our win, place or exotic rates.':r.void_reason==='abandoned'?'This race was abandoned — it doesn’t count toward our win, place or exotic rates.':r.void_reason==='transferred'?'This race was transferred — it doesn’t count toward our win, place or exotic rates.':'Our pick was scratched — this race doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
     ${r.settled && (r.placings||[]).length ? `<div class="res-div">${
