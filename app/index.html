@@ -693,13 +693,59 @@ const ACCESS_DIGESTS = [
   "6579e4e348d7b144f180a4d6ecd470475c50c09b2dd6f430b7a397fc5e383341",
   "229a43fdc6fd66787f768385cc41676ee0b712366a340c45c23f7dbecdb8da04",
 ];
+/* Tester invite codes (the hub, 30 Dec 2026; testers start Mon 4 Jan; 12 codes for 10 testers): the same kind of bare digests, in no
+   particular order, with nothing saying whose. Unlike the list above they stop at the end of Fri 30 Apr 2027,
+   NZ time: from then the code is refused, and a browser let in with one sees the code screen again. */
+const TESTER_UNTIL_MS = Date.parse('2027-04-30T12:00:00Z');   // 1 May 2027 00:00 NZST
+const TESTER_DIGESTS = [
+  "95a6adeedb1e663df66d740e17e7eb00267c12a554ee31144b0315c5b282c0c1",
+  "7b64c71f7f241b2e0ec25d19a8bdfe8a0b5117eaf4b02dd1e125317e7d2937f9",
+  "658a6987ea1e6143f919c31925a447322377e29141f248c30819f43a31d49b3f",
+  "4cce8650debe72db128698d2b9e7895e4b8bdf5c6b5c2ffc45297ce5d5b4a2fd",
+  "4c29531d03cfd4b6cf9d01c73e5f65a03ba298d69defd195e9fd7cb86ce97ed4",
+  "41a88ce59d9332ebd93f6a9f967f295bb03adf52d4ff7e9c17bad20322d4c01f",
+  "f9e0c676afb994e0a2e38ae8a9da76a5ace27b24bc8106d5ab771502f850646d",
+  "c57748dc934834b4b7faa75a25d23d6213000992d03c30d8df8018dffc99a293",
+  "ab2f24b7eae999e3cb62eb8586f73d22cfb4c8fe2bef465f6769aa46e625d977",
+  "87c567bafda61b3a75c40ba0c3fa773bf4a3886a0b8b5a7a3aae9ebeca742e6a",
+  "d717dd1200d3e6da34d2c70fd62c2c6a05f509f8d2bdfbac5678a693b5906ccd",
+  "9de6630448749715c2ccd096ace425434e65cd770b73e97574db75a65179772b",
+  "350d1397cde78f8f1912b177e4f566d2f1c84a64d3d2f76fe78e1e8ea3203bfa",
+  "bc6118079b74d34daedf50a25421a07216216a7a463de1eb79b0d0678b7f19f9",
+  "1b2553fa533c2724dd436faf2456290a73034faf11d3c0939b2aaf69decd1c17",
+  "dc1ce0473eed6c733a6d9a8d60174febb4d1bb660516c8f8f0a13242d17d1fb1",
+  "8418b60c59a728b1cbb5ed6c8c2b5886544ef33e272fe9b3b07923d891d09412",
+  "2b34791d22d84f0c90dc60d8b8e8ddb9ad9c47aacc0fb93a25f6f20da167f315",
+  "66d87c15ceb26038aefc38f45d8c93875a5d8edffd71ceb68e4ed05db6d5b1bf",
+  "d22b85631ceca0f4fcd412d0a447a845502abe005af081264e1a3476faccdc2b",
+  "f5d0bdc287b9c353d4390233bbf52a60181ff82283575e2484fd5b4dd7edc608",
+  "5939368412e384654f8c1ec63fd8e46af2dd0ef01d8c83094977e8f0789e38da",
+  "1a8318f186f8d419f50e68d1077dd596483b9ee4618dbc7bd8e364da00bc3911",
+  "6805be4bc290a4b08afa4bfeb0df491e6cf37e3665cf7f50e3b5988e4ee6a386",
+  "43a50cebd4ca5c37c00eab472910c1915580d617c372678d4ad850419ff29174",
+  "21b6b4de9c73de82a5e04ace5e99689eb35a11acdfb9222fcdc835e291ade599",
+  "8acdee5707dd6d357152481773283aa5c467c03607751aa84074a660cf653189",
+  "860d81d0f2b9dbeac8a57c767b668c6ce276e7e4b7c5429c4d740a6b1942ec0f",
+  "b9ad52ee76dc00f69ef23d3daca1fff6f5eb9d79213733e85cfab0ec39ba447d",
+  "2c75bee49229208db1365783934dca8bde16ae7a5f5d12a36a289f80ae9f6eb4",
+  "f0805c538b399aee8c2f950d854206ba4e8fb79933c1b00699bb8e62976e7800",
+  "271284ee4ede8ef1b6e70833f78f6561c8d140d0f5ecc372cf57749f5b324c79",
+  "bb94475b7f8204f7f80ceb2ef6fadf47b8a59ba91758678b65b6c5582f03a1b0",
+  "91009caf535aad3a83054e9f337042432c57000f69a3caf06e0536829b3de37d",
+  "78cfd1949ee36ed1bcfa31e4de3e99006f8a9b98459aae6760dc4339206dd391",
+  "92e66d0eb75b92394a1ebd909f46adc10d7d51dce3c09550a161fb2615814c65",
+];
+// A digest lets a browser in if it is on the standing list, or on the tester list before the end date.
+function accessOk(hex, now){
+  return ACCESS_DIGESTS.includes(hex) || (TESTER_DIGESTS.includes(hex) && (now == null ? Date.now() : now) < TESTER_UNTIL_MS);
+}
 async function checkAccess(code){
   const clean = (code||'').trim().toUpperCase();
   if (!clean) return false;
   try {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(clean));
     const hex = [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
-    return ACCESS_DIGESTS.includes(hex) ? hex : false;   // the digest, so the browser can remember WHICH code let it in
+    return accessOk(hex) ? hex : false;   // the digest, so the browser can remember WHICH code let it in
   } catch(e){ return false; }   // needs a secure context (https)
 }
 // A remembered code counts only while its digest is still on the list. The old flag ('yes') names no code,
@@ -707,14 +753,14 @@ async function checkAccess(code){
 function hasAccess(){
   let v = null;
   try { v = localStorage.getItem(LS.access); } catch(e){ return false; }
-  return !!v && ACCESS_DIGESTS.includes(v);
+  return !!v && accessOk(v);
 }
 
 /* ------------------------------------------ keep the data fresh, silently */
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "d82de462cff4";
+const SHELL_VERSION = "e03b428ea3fb";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
