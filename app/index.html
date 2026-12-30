@@ -760,7 +760,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "a55f79b447f9";
+const SHELL_VERSION = "d63309553bf5";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -1730,6 +1730,20 @@ function renderLanding(){
 }
 
 /* -------------------------------------------------- render: gate */
+// The member's own choice of country, with NO default: a subscription's currency cannot be changed afterwards, so the server takes the
+// country from this choice and never from an address, and refuses to start without one (400 country_required). APPROVED by Blair (7 Nov,
+// card tap, via the hub; docs/DRAFT-app-checkout-country-copy.md): the legend, the two option lines, the warning under them, "This can't be
+// changed later." (straight apostrophe, as on his card), and the "Choose New Zealand or Australia first." message in startCheckout().
+function subCountryHtml(){
+  const opt = (v, text) => `<label style="display:flex;gap:9px;align-items:center;min-height:44px;font-size:14px;cursor:pointer"><input type="radio" name="subcountry" value="${v}" style="flex-shrink:0" /><span>${text}</span></label>`;
+  return `<fieldset id="subcountry" aria-describedby="subcountry-note" style="border:0;margin:0 0 6px;padding:0;min-width:0">
+            <legend style="font-size:13px;color:var(--muted);margin:0 2px 2px;padding:0">Your country, which sets your price</legend>
+            ${opt('NZ', 'New Zealand — NZ$31.22 a week')}
+            ${opt('AU', 'Australia — A$25 a week')}
+            <p id="subcountry-note" style="margin:0 2px 4px;font-size:12.5px;color:var(--muted)">This can't be changed later.</p>
+          </fieldset>`;
+}
+
 function renderGate(kind, preview){
   const st = getAuthStatus() || {};
   const offer = trialOffer(Date.now(), st.founding === true, st.trial_days);
@@ -1766,6 +1780,7 @@ function renderGate(kind, preview){
         // Checkout endpoint is live (Launch sets window.COLLECT_CHECKOUT) — show the Stripe flow.
         h += `<div class="field"><label for="subemail">Email</label>
           <input id="subemail" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@email.com" value="${esc(state.email||'')}" /></div>
+          ${subCountryHtml()}
           <label class="subterms" style="display:flex;gap:9px;align-items:flex-start;font-size:13px;color:var(--muted);margin:2px 2px 12px;cursor:pointer"><input type="checkbox" id="subterms" style="margin-top:3px;flex-shrink:0" /><span>I agree to the <a href="terms.html" target="_blank" rel="noopener" style="color:var(--brass)">Terms &amp; Conditions</a> and <a href="privacy.html" target="_blank" rel="noopener" style="color:var(--brass)">Privacy Policy</a>.</span></label>
           <button class="btn" data-subscribe>${offer.button}</button>
           <p class="hint" style="text-align:center;margin-top:10px">${offer.month ? 'First month free' : '7-day free trial'}, from the day you start — then A$25 per week in Australia or NZ$31.22 per week in New Zealand, GST inclusive, charged weekly in advance until you cancel. Cancel any time in your account. Secured by Stripe.</p>
@@ -2390,6 +2405,33 @@ function insertPaywallBanner(){
   if (el){ a.insertBefore(el, a.firstChild); }
 }
 
+// The subscribe button: email, then the country the member chose (no default), then the terms box; then the server's Checkout address.
+// POST {email, country} answers {url}. Auth (fix 3, the app half of Juan's Block 110): a real new joiner from the app was refused with
+// 400 country_required because the app sent no country; and an address that already has access gets 409 already_subscribed, which now
+// says so and points to signing in.
+async function startCheckout(){
+  var ALREADY_SUBSCRIBED_MSG = 'That address already has access to The Collect. Sign in with it instead.';   // Auth's wording (hub, 29 Dec)
+  const email = (($('#subemail')||{}).value||'').trim().toLowerCase();  // canonical normalisation — must match the Worker + auth (.trim().toLowerCase())
+  const msg = $('#submsg');
+  if (!email || email.indexOf('@') < 1){ if(msg){ msg.className='msg err'; msg.textContent='Enter your email to start.'; } return; }
+  const pick = $('input[name="subcountry"]:checked');
+  const country = pick && (pick.value === 'AU' || pick.value === 'NZ') ? pick.value : '';
+  if (!country){ if(msg){ msg.className='msg err'; msg.textContent='Choose New Zealand or Australia first.'; } return; }
+  const terms = $('#subterms'); if (terms && !terms.checked){ if(msg){ msg.className='msg err'; msg.textContent='Please agree to the Terms & Conditions to continue.'; } return; }
+  if(msg){ msg.className='msg'; msg.textContent='Taking you to checkout…'; }
+  const endpoint = window.COLLECT_CHECKOUT || '/api/checkout';
+  try {
+    const res = await fetch(endpoint, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email: email, country: country, plan:'founding' }) });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && data.url){ window.location.href = data.url; return; }
+    if (res.status === 400 && data && data.error === 'country_required'){ if(msg){ msg.className='msg err'; msg.textContent='Choose New Zealand or Australia first.'; } return; }
+    if (res.status === 409 && data && data.error === 'already_subscribed'){ if(msg){ msg.className='msg err'; msg.textContent=ALREADY_SUBSCRIBED_MSG; } return; }
+    if(msg){ msg.className='msg err'; msg.textContent='Checkout isn’t available yet — try again shortly.'; }
+  } catch(err){
+    if(msg){ msg.className='msg err'; msg.textContent='Couldn’t reach checkout. Check your connection and try again.'; }
+  }
+}
+
 async function boot(){
   _codeScreen = false;
   app().innerHTML = '<div class="spin"></div>';
@@ -2559,20 +2601,7 @@ document.addEventListener('click', async (e) => {
   }
   else if (t.hasAttribute('data-subscribe')) {
     e.preventDefault();
-    const email = (($('#subemail')||{}).value||'').trim().toLowerCase();  // canonical normalisation — must match the Worker + auth (.trim().toLowerCase())
-    const msg = $('#submsg');
-    if (!email || email.indexOf('@') < 1){ if(msg){ msg.className='msg err'; msg.textContent='Enter your email to start.'; } return; }
-    const terms = $('#subterms'); if (terms && !terms.checked){ if(msg){ msg.className='msg err'; msg.textContent='Please agree to the Terms & Conditions to continue.'; } return; }
-    if(msg){ msg.className='msg'; msg.textContent='Taking you to checkout…'; }
-    const endpoint = window.COLLECT_CHECKOUT || '/api/checkout';
-    try {
-      const res = await fetch(endpoint, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email: email, plan:'founding' }) });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data && data.url){ window.location.href = data.url; return; }
-      if(msg){ msg.className='msg err'; msg.textContent='Checkout isn’t available yet — try again shortly.'; }
-    } catch(err){
-      if(msg){ msg.className='msg err'; msg.textContent='Couldn’t reach checkout. Check your connection and try again.'; }
-    }
+    startCheckout();
   }
   else if (t.hasAttribute('data-showcode')) {
     e.preventDefault();
