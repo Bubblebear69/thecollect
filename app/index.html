@@ -760,7 +760,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "e03b428ea3fb";
+const SHELL_VERSION = "a55f79b447f9";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -980,6 +980,11 @@ function isSessionToken(v){ return SESSION_TOKEN_RE.test(String(v == null ? '' :
 // The Access code fields show an invite code the member typed, NEVER the session Bearer (Juan, 6 Nov): that is a 90-day
 // credential, and members screenshot Settings for support. With a session token the field is empty, and empty keeps it.
 function codeFieldValue(){ return isSessionToken(state.token) ? '' : state.token; }
+// Neither Access code box takes a value shaped like the session key (Juan on #415, 28 Dec 2026): a member could copy it
+// out of one phone and paste it into any number of friends' phones, which the server would count as one device.
+// The key only ever arrives from the server (/auth/exchange, /auth/code/check), never from typing.
+const PASTED_KEY_MSG = 'That isn’t an access code. Sign in with your own email instead.';
+function isPastedSessionKey(v){ return isSessionToken(String(v == null ? '' : v).trim()); }
 // Sign out ends THIS APP's session and THIS BROWSER's web session (Blair, 5 Nov; Juan, 6 Nov): it ends them on the SERVER, or the
 // Bearer stays valid after the app forgets it. The member's other phones and browsers keep their own sessions; on an iPhone
 // home-screen app the cookie jar is the app's own, apart from Safari's. Those are two calls, because an Authorization header decides alone: the cookie call carries NO
@@ -2504,6 +2509,10 @@ document.addEventListener('click', async (e) => {
       const gm = $('#gmsg'); if (gm){ gm.className='msg err'; gm.textContent='Type your access code first.'; }
       return;
     }
+    if (isPastedSessionKey(v)){
+      const gm = $('#gmsg'); if (gm){ gm.className='msg err'; gm.textContent = PASTED_KEY_MSG; }
+      return;
+    }
     if (looksLikeLoginCode(v)){
       const gm = $('#gmsg'); if (gm){ gm.className='msg'; gm.textContent='Checking…'; }
       const x = await exchangeLoginCode(v);
@@ -2576,6 +2585,7 @@ document.addEventListener('click', async (e) => {
       const sm = $('#smsg'); if (sm){ sm.className = 'msg err'; sm.textContent = 'That address isn’t allowed. Leave it blank, or use https://api.thecollect.nz.'; }
       return;
     }
+    if (isPastedSessionKey(tok)){ const sm = $('#smsg'); if (sm){ sm.className = 'msg err'; sm.textContent = PASTED_KEY_MSG; } return; }
     if (!tok.trim() && isSessionToken(state.token)) tok = state.token;   // the field hides the session token; empty keeps it
     if (looksLikeLoginCode(tok)){
       const x = await exchangeLoginCode(tok);
