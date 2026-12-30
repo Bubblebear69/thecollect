@@ -714,7 +714,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "bcc541d77ad4";
+const SHELL_VERSION = "d82de462cff4";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -724,6 +724,8 @@ const SHELL_VERSION = "bcc541d77ad4";
 // currently stamps NZ time (droplet is Pacific/Auckland, naive datetime.now()),
 // so the reference is NZ. If the backend moves the published date to UTC,
 // change this one constant to 'UTC' and nothing else.
+// Blair, 30 Dec 2026 (Grant agrees): the Top 3 / Top 4 percentages are hidden until Engine's corrected figures are in. Set to true to show them again.
+const SHOW_TOP34 = false;
 const RACE_DAY_TZ = 'Pacific/Auckland';
 function localToday(){
   try {
@@ -1596,7 +1598,7 @@ function raceCard(r, m){
             <span class="g-chip ${esc(c.tier)}">${esc(c.label)}</span>
             ${c.promoted?`<span class="c-adj">${esc(c.rating_label||'')}</span>`:''}
             ${c.price?`<span class="c-price tnum">$${(+c.price).toFixed(2)}</span>`:''}</div>
-          ${(c.top3!=null||c.top4!=null)?`<div class="c-bands">${c.top3!=null?`<span>Top 3 <b>${c.top3}%</b></span>`:''}${c.top4!=null?`<span>Top 4 <b>${c.top4}%</b></span>`:''}</div>`:''}
+          ${SHOW_TOP34&&(c.top3!=null||c.top4!=null)?`<div class="c-bands">${c.top3!=null?`<span>Top 3 <b>${c.top3}%</b></span>`:''}${c.top4!=null?`<span>Top 4 <b>${c.top4}%</b></span>`:''}</div>`:''}
           ${whyLines(c.why)}
         </div>
         ${bbStar(c.horse)}

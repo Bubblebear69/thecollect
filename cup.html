@@ -268,6 +268,8 @@
   function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
   function price(v){ return (v==null)?'':'$'+Number(v).toFixed(2); }
   function clamp(n){ n=Number(n)||0; return n<0?0:(n>100?100:n); }
+  // Blair, 30 Dec 2026 (Grant agrees): the Top 3 / Top 4 percentages are hidden until Engine's corrected figures are in. Set to true to show them again.
+  var SHOW_TOP34 = false;
 
   // ---- share buttons ----
   function share(kind){
@@ -331,7 +333,7 @@
       h += '<div class="rtn">'+(r.promoted?'<small class="adj">'+esc(r.rating_label||'')+'</small> ':'')
         +(r.rating!=null?Number(r.rating).toFixed(1):'—')+'</div>';
       h += '<div class="barw"><div class="barf" style="width:'+clamp(r.rating)+'%"></div></div>';
-      if(!scr && !dropLive){
+      if(SHOW_TOP34 && !scr && !dropLive){
         var chips=[];
         if(r.top3!=null) chips.push('Top 3 '+r.top3+'%');
         if(r.top4!=null) chips.push('Top 4 '+r.top4+'%');
