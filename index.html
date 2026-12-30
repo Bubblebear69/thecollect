@@ -337,12 +337,20 @@
           <input type="email" name="email" placeholder="Email" aria-label="Email" required autocomplete="email" />
           <select name="region" aria-label="Region">
             <option value="">Region (optional)</option>
-            <option>Northland</option><option>Auckland</option><option>Waikato</option>
-            <option>Bay of Plenty</option><option>Gisborne</option><option>Hawke's Bay</option>
-            <option>Taranaki</option><option>Manawatū-Whanganui</option><option>Wellington</option>
-            <option>Tasman</option><option>Nelson</option><option>Marlborough</option>
-            <option>West Coast</option><option>Canterbury</option><option>Otago</option>
-            <option>Southland</option><option>Australia</option><option>Other</option>
+            <optgroup label="New Zealand">
+              <option>Northland</option><option>Auckland</option><option>Waikato</option>
+              <option>Bay of Plenty</option><option>Gisborne</option><option>Hawke's Bay</option>
+              <option>Taranaki</option><option>Manawatū-Whanganui</option><option>Wellington</option>
+              <option>Tasman</option><option>Nelson</option><option>Marlborough</option>
+              <option>West Coast</option><option>Canterbury</option><option>Otago</option>
+              <option>Southland</option>
+            </optgroup>
+            <optgroup label="Australia">
+              <option>New South Wales</option><option>Victoria</option><option>Queensland</option>
+              <option>South Australia</option><option>Western Australia</option><option>Tasmania</option>
+              <option>Northern Territory</option><option>Australian Capital Territory</option>
+            </optgroup>
+            <option>Other</option>
           </select>
           <div class="refbox" role="group" aria-label="Who referred you? (optional)">
             <input type="text" name="referrer_name" placeholder="Who referred you? Their name (optional)" aria-label="Who referred you? Their name (optional)" maxlength="60" autocomplete="off" />
