@@ -759,7 +759,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "b9392f8e3ac9";
+const SHELL_VERSION = "bdc487d899a7";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -1650,7 +1650,9 @@ function raceCard(r, m){
   const whys = (r.why||[]).slice(0,2);
   // One rule for every screen (raceVoid): abandoned / transferred meeting, or our pick scratched.
   const v = raceVoid(r), rvoid = v.on, vlabel = v.label;
-  return `<div class="r-card ${best?'best':''}${rvoid?' voided':''}${v.reason==='scratched'||v.reason==='rated_after_jump'?' scr':''}" data-race-no="${esc(r.race_no)}">
+  // A void pick shows no Top Pick, Money coming, confidence band, grade or meter (Second Check's Lows on #422 and #479): none of them counts.
+  const badges = !rvoid;
+  return `<div class="r-card ${best&&badges?'best':''}${rvoid?' voided':''}${v.reason==='scratched'||v.reason==='rated_after_jump'?' scr':''}" data-race-no="${esc(r.race_no)}">
     <div class="r-top">
       <span class="r-no">${esc(r.race_no)}</span>
       <span class="r-name">${esc(r.race_name||'')}</span>
@@ -1666,18 +1668,18 @@ function raceCard(r, m){
       <div class="r-id">
         <div class="r-horse">${esc(p.horse)}</div>
         <div class="r-tags">
-          ${best ? '<span class="tag best">★ Top Pick</span>' : ''}
-          ${p.firming ? '<span class="money-chip">💰 Money coming</span>' : ''}
-          ${p.confidence_band ? `<span class="tag band-${esc(p.confidence_band.level)}">${esc(p.confidence_band.label)}</span>` : ''}
+          ${best && badges ? '<span class="tag best">★ Top Pick</span>' : ''}
+          ${p.firming && badges ? '<span class="money-chip">💰 Money coming</span>' : ''}
+          ${p.confidence_band && badges ? `<span class="tag band-${esc(p.confidence_band.level)}">${esc(p.confidence_band.label)}</span>` : ''}
           <span class="r-time tnum" style="align-self:center">${esc(r.distance||'')}</span>
         </div>
       </div>
       ${bbStar(p.horse)}
-      <div class="grade ${tier}"><div class="g">${esc(p.confidence||'–')}</div><div class="lab">${tierLabel(tier)}</div></div>
+      ${badges ? `<div class="grade ${tier}"><div class="g">${esc(p.confidence||'–')}</div><div class="lab">${tierLabel(tier)}</div></div>` : ''}
     </div>
-    <div class="meter"><span style="width:${gradePct(p.confidence)}%"></span></div>
+    ${badges ? `<div class="meter"><span style="width:${gradePct(p.confidence)}%"></span></div>` : ''}
     <div class="verdict">${esc(r.verdict||'')}</div>
-    ${p.confidence_band && p.confidence_band.note ? `<div class="band-note">${esc(p.confidence_band.note)}</div>` : ''}
+    ${p.confidence_band && p.confidence_band.note && badges ? `<div class="band-note">${esc(p.confidence_band.note)}</div>` : ''}
     ${whys.length ? '<ul class="why">' + whys.map(w=>`<li>${esc(w)}</li>`).join('') + '</ul>' : ''}
     ${(r.contenders||[]).length>1 ? `<div class="cont">
       <div class="cont-h">Our rating<span class="cont-sub"> · our top ${r.contenders.length}</span></div>

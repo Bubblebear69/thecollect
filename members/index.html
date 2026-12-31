@@ -1165,14 +1165,14 @@ function renderToday(){
         <span class="saddle saddle-lg s-pick">${p.number}</span>
         <div class="pick-body">
           <div class="pick-name">${v.on ? `<span class="void-name">${p.horse}</span> <span class="op-badge ob-void">${v.label}</span>` : p.horse}
-            ${p.best_bet ? '<span class="ribbon">TOP PICK</span>' : ''}
-            ${p.firming ? '<span class="chip-money live-pulse">MONEY COMING</span>' : ''}
-            ${p.confidence_band ? `<span class="band band-${p.confidence_band.level}">${p.confidence_band.label}</span>` : ''}</div>
+            ${p.best_bet && !v.on ? '<span class="ribbon">TOP PICK</span>' : ''}
+            ${p.firming && !v.on ? '<span class="chip-money live-pulse">MONEY COMING</span>' : ''}
+            ${p.confidence_band && !v.on ? `<span class="band band-${p.confidence_band.level}">${p.confidence_band.label}</span>` : ''}</div>
           ${v.on ? `<div class="band-note">${VOID_NOTE[v.reason] || VOID_NOTE.abandoned}</div>` : ''}
-          ${conf ? `<div class="pick-conf"><span class="conf-line">${CONF_TEXT[conf]||''}</span></div>` : ''}
-          ${p.confidence_band && p.confidence_band.note ? `<div class="band-note">${esc(p.confidence_band.note)}</div>` : ''}
+          ${conf && !v.on ? `<div class="pick-conf"><span class="conf-line">${CONF_TEXT[conf]||''}</span></div>` : ''}
+          ${p.confidence_band && p.confidence_band.note && !v.on ? `<div class="band-note">${esc(p.confidence_band.note)}</div>` : ''}
         </div>
-        ${conf ? confDial(conf) : ''}
+        ${conf && !v.on ? confDial(conf) : ''}
       </div>`;
     // Beat the Collect — the member's own tip for this race
     const rkey = `${d.date}|${m.track}|${r.race_no}`;
