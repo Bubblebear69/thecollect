@@ -760,7 +760,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "d63309553bf5";
+const SHELL_VERSION = "f47f37c527c7";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -794,6 +794,19 @@ async function refreshIfStale(force){
                     state.data.date !== localToday();
   if (!force && !dateStale && Date.now() - _lastFetch < 5 * 60 * 1000) return;
   const before = (state.data||{}).generated_at || '';
+  // Left open, the app used to keep showing the card after this phone was signed out (Juan on #415). Ask again on the same
+  // cadence as the picks. An unreachable status changes nothing: a blip never signs anyone out.
+  if (window.COLLECT_AUTH_URL && !window.COLLECT_AUTH){
+    const prev = _auth.status;
+    _auth.loaded = false;
+    await loadAuthStatus();
+    if (_auth.unreachable){ _auth.status = prev; }
+    else if (prev && prev.access && !accessGranted()){
+      _lastFetch = Date.now();
+      const g = noAccessGate(getAuthStatus());
+      return renderGate(g, await loadPreview());
+    }
+  }
   const r = await loadPicks();
   _lastFetch = Date.now();
   if (!r.ok){
@@ -1756,7 +1769,8 @@ function renderGate(kind, preview){
     unavailable: ['Can’t load today’s picks', 'We couldn’t load today’s picks just now. Retrying automatically - or tap Try again.'],
   };
   let [title, sub] = titles[kind] || titles.error;
-  if (kind === 'signin' && state.signedOutElsewhere) sub = 'You’ve been signed out because your account was signed in on another device. ' + sub;
+  if (kind === 'signin' && signedOutWhy() === 'another_device') sub = 'You’ve been signed out because your account was signed in on another device. ' + sub;   // the stored reason, so it shows when the app is opened again (Juan, Block 113 s2)
+  else if (kind === 'signin' && signedOutWhy() === 'ended') sub = 'You’ve been signed out on this phone. Sign in again to carry on. ' + sub;
 
   let h = topBar(true);
   h += '<div class="fade"><div class="hero">';
@@ -2310,6 +2324,26 @@ function rememberMember(status, now){
 function forgetMember(){
   try { localStorage.removeItem(MEMBER_SEEN_KEY); } catch(e){ /* ignore */ }
 }
+/* Why this phone was signed out (Juan on #415, 28 Dec 2026). The server refuses a cancelled key and says why: /auth/status
+   {signed_out:'another_device'} when the device cap moved the member to another phone; anything else (expired, revoked) is
+   'ended'. It is read BEFORE the key is dropped, and kept in storage so the next open still explains it, until someone is
+   signed in again or the member taps Sign out. Text only: it never grants or refuses access. */
+var SIGNED_OUT_KEY = 'tc_signed_out_why';
+function setSignedOutWhy(why){
+  state.signedOutElsewhere = why === 'another_device';
+  try { if (why) localStorage.setItem(SIGNED_OUT_KEY, why); else localStorage.removeItem(SIGNED_OUT_KEY); } catch(e){ /* storage blocked */ }
+}
+function signedOutWhy(){
+  if (state.signedOutElsewhere) return 'another_device';
+  try { var w = localStorage.getItem(SIGNED_OUT_KEY); return (w === 'another_device' || w === 'ended') ? w : ''; } catch(e){ return ''; }
+}
+/* The gate for someone the server says has no access: a known member whose membership ended gets the subscribe screen; a
+   phone whose own sign-in was cancelled gets the sign-in screen with the reason; anyone else (a visitor) the subscribe
+   screen as before. */
+function noAccessGate(st){
+  if (st && st.email) return 'subscribe';
+  return signedOutWhy() ? 'signin' : 'subscribe';
+}
 function rememberedMember(now){
   try {
     var until = Number(localStorage.getItem(MEMBER_SEEN_KEY));
@@ -2341,12 +2375,15 @@ async function loadAuthStatus(){
       var bearer = (okHost && isSessionToken(state.token)) ? state.token : '';   // only a real session token, only to the allowed host
       var d = await fetchAuthStatus(url, bearer);
       if (d && bearer && !d.email){
-        // The server did not know this token (revoked or expired). Forget it and ask again without it, so a web session can speak.
+        // The server did not know this token (revoked or expired). Keep WHY first (the answer is about to be replaced), then
+        // forget the token and ask again without it, so a web session can speak.
+        setSignedOutWhy(d.signed_out === 'another_device' ? 'another_device' : 'ended');
         state.token = ''; try { localStorage.removeItem(LS.token); } catch (e) { /* ignore */ }
         d = await fetchAuthStatus(url, '');
       }
       if (d){
         _auth.status = d; _auth.unreachable = false;
+        if (d.access || d.email) setSignedOutWhy('');   // someone is signed in again: the old reason no longer applies
         if (d.access) rememberMember(d); else forgetMember();
         return d;
       }
@@ -2449,7 +2486,7 @@ async function boot(){
     state.view = { name:'home' };
     const st = getAuthStatus();
     if (!accessGranted()){
-      if (st){ renderGate('subscribe', await loadPreview()); return; }
+      if (st){ renderGate(noAccessGate(st), await loadPreview()); return; }
       if (authDown() && rememberedMember()) return renderGate('unavailable');
       return renderLanding();
     }
@@ -2631,6 +2668,7 @@ document.addEventListener('click', async (e) => {
   else if (t.hasAttribute('data-signout')) {
     await signOutRemote(state.token);          // end the session on the server, or the Bearer stays valid
     forgetMember();
+    setSignedOutWhy('');                       // the member chose this: no "you've been signed out" next time
     state.token = '';
     localStorage.removeItem(LS.token);
     localStorage.removeItem(LS.access);
