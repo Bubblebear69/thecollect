@@ -242,7 +242,7 @@
   .ob-plc{ background:rgba(49,196,124,.2); color:#8FD9AE; }
   .ob-out{ background:rgba(242,234,211,.08); color:var(--faint); }
   .ob-void{ background:rgba(242,234,211,.06); color:var(--faint); }
-  .pl-void b{ text-decoration:line-through; color:var(--faint); }
+  .pl-void b, .void-name{ text-decoration:line-through; color:var(--faint); }
   /* ---- Blackbook ---- */
   .bb-head.bb-quiet{ background:rgba(212,175,55,.08); }
   .bb-head.bb-bias{ background:rgba(92,124,144,.1); }
@@ -1024,18 +1024,40 @@ function tile(n, label){
   return `<div class="tile"><div class="tn">${n==null?'—':n}</div>` +
          `<div class="tl">${label}</div></div>`;
 }
+// Races with no pick yet, or none at all (payload.no_pick, managers/form_hold.py): kept out of
+// `meetings`, so nothing that reads a pick meets one. This puts them back in card order here.
+function shownMeetings(d){
+  const key = x => [x.track, x.country, x.meeting_date].join('|');
+  const out = (d.meetings||[]).map(m => Object.assign({}, m, { races: (m.races||[]).slice() }));
+  (d.no_pick||[]).forEach(r => {
+    let m = out.find(x => key(x) === key(r));
+    if (!m) out.push(m = { track:r.track, country:r.country, condition:r.condition, meeting_date:r.meeting_date, races:[] });
+    m.races.push(r);
+  });
+  const no = r => parseInt(String(r.race_no).replace(/\D/g,''), 10) || 0;
+  if ((d.no_pick||[]).length) out.forEach(m => m.races.sort((a,b) => no(a) - no(b)));
+  return out;
+}
+const HOLD_LABEL = { held:'Waiting for form', no_selection:'No selection' };
+const HOLD_NOTE = {
+  held:'Not enough form for this race yet, so it has no pick. If the form arrives in time we rate it then; if not, it closes 60 minutes before the start with no selection.',
+  no_selection:'Insufficient Data - No Selection. This race is not counted in our win, place or exotic rates.' };
+function lateNote(clock){ return `Form arrived late: rated and locked at ${esc(clock)} NZ time, using the prices and scratchings at that time.`; }
+const NO_FORM_NOTE = 'This race was rated without full form.';
+function noFormLine(x){ return x ? `<p class="sub record-note">${nf(x.picks)} of these picks ${x.picks===1?'was':'were'} rated without full form.${x.rest_scored ? ` Leaving ${x.picks===1?'it':'them'} out: ${nf(x.rest_wins)} winner${x.rest_wins===1?'':'s'} from ${nf(x.rest_scored)} pick${x.rest_scored===1?'':'s'}, ${x.rest_pct}%.` : ''}</p>` : ''; }
+
 function nextToJump(d){
   // upcoming races across all meetings, soonest first, with our pick
   const now = new Date();
   const rows = [];
-  (d.meetings||[]).forEach(m => (m.races||[]).forEach(r => {
-    if (!r.start_time) return;
+  shownMeetings(d).forEach(m => (m.races||[]).forEach(r => {
+    if (!r.start_time || r.hold === 'no_selection') return;
     // The real start instant when the payload carries one (a race that jumps after
     // NZ midnight is on the next day); older data keeps the card date + clock time.
     const t = r.start_at ? new Date(r.start_at) : new Date(d.date + 'T' + r.start_time);
     if (isNaN(t)) return;
     if (t.getTime() > now.getTime() - 120000)   // not long gone
-      rows.push({t, track:m.track, race:r.race_no, pick:r.pick||{}});
+      rows.push({t, track:m.track, race:r.race_no, pick:r.pick||{}, hold:r.hold});
   }));
   rows.sort((a,b) => a.t - b.t);
   const up = rows.slice(0, 5);
@@ -1045,7 +1067,7 @@ function nextToJump(d){
     const firming = x.pick.firming ? '<span class="ntj-fire live-pulse">💰</span>' : '';
     h += `<div class="ntj-card"><div class="ntj-when" data-jump="${x.t.getTime()}">…</div>
       <div class="ntj-race">${x.track} ${x.race}</div>
-      <div class="ntj-pick">#${x.pick.number||''} ${x.pick.horse||''} ${firming}</div></div>`;
+      <div class="ntj-pick">${x.hold ? HOLD_LABEL.held : `#${x.pick.number||''} ${x.pick.horse||''} ${firming}`}</div></div>`;
   });
   return h + '</div></div>';
 }
@@ -1074,14 +1096,34 @@ function confDial(grade){
   </svg>`;
 }
 
+// A race that is not a live play. The app's own rule (raceVoid in phoneapp/index.html), so
+// both show the same label: the meeting is abandoned or transferred, or OUR pick is
+// scratched or was rated after the jump (Ops/void-outcome-contract.md).
+function raceVoid(r){
+  const p = (r && r.pick) || {};
+  let vr = String((r && r.void_reason)||'').toLowerCase();
+  if (!vr && r && r.abandoned) vr = 'abandoned';
+  if (!vr && (p.scratched === true || p.is_scratched === true || String(p.void_reason||'').toLowerCase() === 'scratched')) vr = 'scratched';
+  if (!vr && String(p.void_reason||'').toLowerCase() === 'rated_after_jump') vr = 'rated_after_jump';
+  const label = vr==='transferred' ? 'Transferred' : vr==='scratched' ? 'Scratched' : vr==='rated_after_jump' ? 'Not in our record' : 'Abandoned';
+  return { on: !!vr, reason: vr, label };
+}
+const VOID_NOTE = {
+  transferred: 'This race was transferred \u2014 it doesn’t count toward our win, place or exotic rates.',
+  scratched: 'Our pick was scratched \u2014 this race doesn’t count toward our win, place or exotic rates.',
+  rated_after_jump: 'Not in our record: our pick was rated after the jump \u2014 it doesn’t count toward our win, place or exotic rates.',
+  abandoned: 'This race was abandoned \u2014 it doesn’t count toward our win, place or exotic rates.',
+};
+
 function renderToday(){
   const d = DATA || {};
-  const meets = d.meetings || [];
+  const meets = shownMeetings(d);
+  const waiting = (d.no_pick||[]).filter(r => r.hold !== 'no_selection').length;
   if (MEET >= meets.length) MEET = 0;
   let h = tabs();
   h += `<h2>Today — ${d.date||''}</h2>
-        <div class="sub">${d.meeting_count||0} meetings · published
-        ${(d.generated_at||'').slice(11,16)} · locked for the day</div>`;
+        <div class="sub">${(d.no_pick||[]).length ? meets.length : (d.meeting_count||0)} meetings · published
+        ${(d.generated_at||'').slice(11,16)} · ${waiting ? `${waiting} race${waiting===1?'':'s'} waiting for form, the rest locked for the day` : 'locked for the day'}</div>`;
 
   // Meeting picker
   h += '<select class="meet-pick" id="meetPick">';
@@ -1103,22 +1145,30 @@ function renderToday(){
     const conf = (p.confidence || "").trim();
     const tierClass = t => ({pick:'s-pick', danger:'s-danger',
                              chance:'s-chance'}[t] || 's-out');
+    // A scratched or late-rated pick strikes the horse only: the race still runs.
+    const v = raceVoid(r), off = v.reason==='abandoned' || v.reason==='transferred';
     h += `<article class="rc">
       <header class="rc-head">
         <span class="rc-no">${r.race_no}</span>
-        <span class="rc-name">${r.race_name || 'Race ' + r.race_no.replace('R','')}</span>
+        <span class="rc-name${off?' void-name':''}">${r.race_name || 'Race ' + r.race_no.replace('R','')}</span>
         <span class="rc-meta">
           ${r.distance ? `<span class="pill">${r.distance}</span>` : ''}
           ${r.start_time ? `<span class="pill">${(r.start_time).slice(0,5)}</span>` : ''}
         </span>
-      </header>
-      <div class="pick-hero">
+      </header>`;
+    if (r.hold){
+      h += `<div class="market-read"><b>${HOLD_LABEL[r.hold]||HOLD_LABEL.held}</b><br>${HOLD_NOTE[r.hold]||HOLD_NOTE.held}</div></article>`;
+      return;
+    }
+    if (r.locked_late) h += `<div class="market-read">${lateNote(r.locked_late)}</div>`;
+    h += `<div class="pick-hero">
         <span class="saddle saddle-lg s-pick">${p.number}</span>
         <div class="pick-body">
-          <div class="pick-name">${p.horse}
+          <div class="pick-name">${v.on ? `<span class="void-name">${p.horse}</span> <span class="op-badge ob-void">${v.label}</span>` : p.horse}
             ${p.best_bet ? '<span class="ribbon">TOP PICK</span>' : ''}
             ${p.firming ? '<span class="chip-money live-pulse">MONEY COMING</span>' : ''}
             ${p.confidence_band ? `<span class="band band-${p.confidence_band.level}">${p.confidence_band.label}</span>` : ''}</div>
+          ${v.on ? `<div class="band-note">${VOID_NOTE[v.reason] || VOID_NOTE.abandoned}</div>` : ''}
           ${conf ? `<div class="pick-conf"><span class="conf-line">${CONF_TEXT[conf]||''}</span></div>` : ''}
           ${p.confidence_band && p.confidence_band.note ? `<div class="band-note">${esc(p.confidence_band.note)}</div>` : ''}
         </div>
@@ -1236,7 +1286,7 @@ function paintPicks(){
     <div class="tile"><div class="tn">${day.wins}</div><div class="tl">winners</div></div>
     <div class="tile"><div class="tn">${day.scored!=null?day.scored:day.races}</div><div class="tl">picks</div></div>
     <div class="tile"><div class="tn">${day.win_pct}%</div><div class="tl">strike rate</div></div>
-  </div><article class="rc"><div class="placings">`;
+  </div>${noFormLine(day.no_form)}${(day.no_selection||[]).length ? `<p class="sub record-note">Insufficient Data - No Selection: ${day.no_selection.map(esc).join(', ')}. Not counted in the figures above.</p>` : ''}<article class="rc"><div class="placings">`;
   (day.board||[]).forEach(r => {
     const vd = r.void === true;
     const won = !vd && r.outcome === 'WON';
@@ -1244,7 +1294,7 @@ function paintPicks(){
     h += `<div class="pl-row ${won?'pl-ours':''}${vd?' pl-void':''}">
       <span class="saddle ${won?'pl-1':'pl-4'}">${(r.pick.match(/#(\d+)/)||[])[1]||'·'}</span>
       <div class="pl-txt"><span class="pl-pos">${r.race}</span>
-        <b>${r.pick.replace(/#\d+\s*/,'')}</b>${vd?` <span class="frow-c">— voided, not counted toward our rates</span>`:''}</div>
+        <b>${r.pick.replace(/#\d+\s*/,'')}</b>${vd?` <span class="frow-c">— voided, not counted toward our rates</span>`:''}${r.locked_late?` <span class="frow-c">locked late, at ${esc(r.locked_late)} NZ time</span>`:''}${r.no_form?' <span class="frow-c">rated without full form</span>':''}</div>
       <span class="op-badge ob-${out}">${vd ? (r.void_reason==='rated_after_jump'?'Not in our record: rated after the jump':r.void_reason==='abandoned'?'Abandoned':r.void_reason==='transferred'?'Transferred':'Scratched') :`${r.outcome}${r.div?' · $'+r.div.toFixed(2):''}`}</span>
     </div>`;
   });
@@ -1340,6 +1390,8 @@ async function renderStats(){
     <div class="tile"><div class="tn">${nf(s.wins)}</div><div class="tl">winners called</div></div>
     <div class="tile"><div class="tn">${(best&&best.div!=null)?('$'+(+best.div).toFixed(2)):'—'}</div><div class="tl">longest-priced winner</div></div>
   </div>`;
+  h += noFormLine(s.no_form);
+  if (s.no_selection) h += `<p class="sub record-note">No selection: ${nf(s.no_selection)} race${s.no_selection===1?'':'s'}, due to insufficient data. Not counted in these figures.</p>`;
 
   // Rolling strike — the honest measure (smooths the daily bounce)
   if (s.rolling && s.rolling.length){
@@ -1465,6 +1517,13 @@ async function paintResults(){
           <span class="op-lab">Our pick</span>
           <span class="op-horse">#${pk.no} ${pk.horse}</span>
           <span class="op-badge">${badge}</span></div>`;
+        if (r.locked_late) h += `<div class="market-read">${lateNote(r.locked_late)}</div>`;
+        if (r.no_form) h += `<div class="market-read">${NO_FORM_NOTE}</div>`;
+      } else if (r.no_selection){
+        h += `<div class="ourpick ourpick-out">
+          <span class="op-lab">Our pick</span>
+          <span class="op-horse">Insufficient Data - No Selection</span>
+          <span class="op-badge">Not counted</span></div>`;
       }
       h += `<div class="placings">`;
       (r.placings||[]).forEach(p => {

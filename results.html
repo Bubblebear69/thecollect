@@ -137,6 +137,7 @@
     and every result goes up after it — the ones that lost shown exactly the same size as the
     ones that won. Nothing here is edited after the fact.</p>
   <div class="tiles" id="tiles"><div class="tile"><div class="n">—</div><div class="l">loading…</div></div></div>
+  <div id="tnote"></div>
   <div class="updated" id="updated"></div>
 </div></div>
 
@@ -218,6 +219,21 @@
            '<div class="l">'+l+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>';
   }
 
+  function noFormLine(x){
+    return x.picks+' of these picks '+(x.picks===1?'was':'were')+' rated without full form.'+(x.rest_scored?' Leaving '+(x.picks===1?'it':'them')+' out: '+x.rest_wins+' winner'+(x.rest_wins===1?'':'s')+' from '+x.rest_scored+' pick'+(x.rest_scored===1?'':'s')+', '+x.rest_pct+'%.':'');
+  }
+
+  // What the 7 and 30 day rates leave out, one line each, only when there is something to say.
+  function trailNotes(sb){
+    var out = [];
+    [['30', sb.t30], ['7', sb.t7]].forEach(function(x){
+      var t = x[1]; if(!t) return;
+      if(t.no_selection) out.push('Last '+x[0]+' days: no selection in '+t.no_selection+' race'+(t.no_selection===1?'':'s')+', due to insufficient data. Not counted in our figures.');
+      if(t.no_form) out.push('Last '+x[0]+' days: '+noFormLine(t.no_form));
+    });
+    return out;
+  }
+
   function renderTiles(sb){
     if(!sb){ document.getElementById('tiles').innerHTML=''; return; }
     var t30 = sb.t30||{}, t7 = sb.t7||{}, streak = sb.streaks||{}, big = sb.biggest||{};
@@ -234,6 +250,8 @@
     if(big && big.horse && winPrice(big)!=null) h += tile(money(winPrice(big)),'biggest winning price',
               esc(big.horse)+' · '+money(winPrice(big)));
     document.getElementById('tiles').innerHTML = h;
+    document.getElementById('tnote').innerHTML = trailNotes(sb).map(function(t){
+      return '<p class="cnote">'+t+'</p>'; }).join('');
   }
 
   function renderCollects(week, sb){
@@ -275,7 +293,7 @@
   function renderBoard(filter){
     var groups = {}, order = [];
     ALL.forEach(function(r){
-      var c = r.void ? 'void' : outcomeClass(r.outcome);
+      var c = (r.void||r.no_selection) ? 'void' : outcomeClass(r.outcome);
       if(filter && filter!=='all' && c!==filter) return;
       var key = r.track||'';
       if(!groups[key]){ groups[key]=[]; order.push(key); }
@@ -289,7 +307,7 @@
     order.forEach(function(track){
       html += '<div class="meet"><div class="meet-h"><b>'+esc(track)+'</b></div>';
       groups[track].forEach(function(r){
-        var c = r.void ? 'void' : outcomeClass(r.outcome);
+        var c = (r.void||r.no_selection) ? 'void' : outcomeClass(r.outcome);
         var p = r.placings||[];
         var res='';
         if(p.length){
@@ -306,10 +324,12 @@
         html += '<div class="rr '+c+'">'+
                 '<div class="rr-l">'+
                   '<div class="rr-h">'+esc(r.race_no)+(r.time?' · '+esc(time12(r.time)):'')+'</div>'+
-                  '<div class="rr-pick">Our pick: '+esc(r.pick)+'</div>'+
+                  (r.no_selection?'<div class="rr-res">Insufficient Data - No Selection. This race is not counted in our win, place or exotic rates.</div>':'<div class="rr-pick">Our pick: '+esc(r.pick)+'</div>')+
+                  (r.locked_late?'<div class="rr-res">Form arrived late: rated and locked at '+esc(time12(r.locked_late))+' NZ time.</div>':'')+
+                  (r.no_form?'<div class="rr-res">This race was rated without full form.</div>':'')+
                   (r.void?'<div class="rr-res">'+(r.void_reason==='rated_after_jump'?'Not in our record: rated after the jump — it doesn\'t count toward our win, place or exotic rates.':r.void_reason==='abandoned'?'This race was abandoned — it doesn\'t count toward our win, place or exotic rates.':r.void_reason==='transferred'?'This race was transferred — it doesn\'t count toward our win, place or exotic rates.':'Our pick was scratched — this race doesn\'t count toward our win, place or exotic rates.')+'</div>':((res?'<div class="rr-res">'+res+'</div>':'')+ exo))+
                 '</div>'+
-                '<div class="badge '+c+'">'+(r.void?(r.void_reason==='rated_after_jump'?'Not in our record':r.void_reason==='abandoned'?'Abandoned':r.void_reason==='transferred'?'Transferred':'Scratched'):outcomeLabel(c))+'</div>'+
+                '<div class="badge '+c+'">'+(r.no_selection?'No selection':r.void?(r.void_reason==='rated_after_jump'?'Not in our record':r.void_reason==='abandoned'?'Abandoned':r.void_reason==='transferred'?'Transferred':'Scratched'):outcomeLabel(c))+'</div>'+
                 '</div>';
       });
       html += '</div>';

@@ -278,7 +278,6 @@
     padding: 3px 7px; border-radius: 999px; display: inline-flex; align-items: center; gap: 3px;
   }
   .tag.best { color: var(--brass); background: var(--brass-soft); border: 1px solid color-mix(in srgb, var(--brass) 34%, transparent); }
-  .tag.value { color: var(--value); background: var(--value-soft); border: 1px solid color-mix(in srgb, var(--value) 34%, transparent); }
   .tag.band-higher { color: var(--turf,#D4AF37); background: rgba(212,175,55,.12); border: 1px solid rgba(212,175,55,.38); }
   .tag.band-lower { color: #C9A227; background: rgba(201,162,39,.12); border: 1px solid rgba(201,162,39,.4); }
   .band-note { font-size: 11px; color: var(--faint,#8b95a1); margin-top: 5px; line-height: 1.4; }
@@ -760,7 +759,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "f47f37c527c7";
+const SHELL_VERSION = "b9392f8e3ac9";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -1076,7 +1075,7 @@ const BUILTIN_DEMO = {
         why:["Its best form is a cut above these rivals.","Comfortable on the heavy (5w from 15)."] },
       { race_no:"R10", race_name:"Group 1 Raceday Rating 75", distance:"1800m", start_time:"16:41:00",
         pick:{number:"3", horse:"Go Lotte", confidence:"B+", best_bet:false},
-        verdict:"Overs on offer: our read has it better than the market does.",
+        verdict:"Our evidence-based selection in this race.",
         why:["Sprints home better than most of its rivals.","Ideally suited by the way the track is playing today."] },
     ]},
     { track: "Flemington", country: "AUS", condition: "Good4", races: [
@@ -1090,7 +1089,7 @@ const BUILTIN_DEMO = {
         why:["Has been competitive well above this grade.","Today's track pattern falls its way."] },
       { race_no:"R7", race_name:"Aurie's Star Hcp (G3)", distance:"1200m", start_time:"17:50:00",
         pick:{number:"2", horse:"Arkansaw Kid", confidence:"B", best_bet:false},
-        verdict:"Value pick — we rate it well over the market's price.",
+        verdict:"Our evidence-based selection in this race.",
         why:["Its class is a clear notch above most of these.","The current track bias is in its favour."] },
       { race_no:"R9", race_name:"VRC Sprint Hcp (Bm78)", distance:"1100m", start_time:"18:55:00",
         pick:{number:"11", horse:"Just Like Gaby", confidence:"A+", best_bet:true},
@@ -1108,7 +1107,7 @@ const BUILTIN_DEMO = {
         why:["Class relief is the big tick here.","How the track is riding today plays to its strengths."] },
       { race_no:"R7", race_name:"Kimberley Cup", distance:"2070m", start_time:"20:24:00",
         pick:{number:"10", horse:"Fortune's Luck", confidence:"B+", best_bet:false},
-        verdict:"Value pick — we rate it well over the market's price.",
+        verdict:"Our evidence-based selection in this race.",
         why:["Ideally suited by the way the track is playing today.","Has already won at this exact track and trip."] },
     ]},
   ],
@@ -1128,7 +1127,6 @@ const GRADE_PCT = { 'A+':97, 'A':91, 'A-':85, 'B+':77, 'B':69, 'B-':61 };
 function gradePct(g){ return GRADE_PCT[g] != null ? GRADE_PCT[g] : 55; }
 function gradeTier(g){ if (g && g[0] === 'A') return 'high'; if (g === 'B+') return 'solid'; return 'fair'; }
 function tierLabel(t){ return t === 'high' ? 'Confident' : t === 'solid' ? 'Solid' : 'Fair'; }
-function isValue(v){ v = (v||'').toLowerCase(); return v.includes('value') || v.includes('overs') || v.includes('market'); }
 // One time style everywhere (review item 20, 28 Dec 2026): "5:01pm", never "17:01" or "5:01 PM".
 function time12(t){
   const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
@@ -1273,6 +1271,28 @@ function raceVoid(r){
   const label = vr==='transferred' ? 'Transferred' : vr==='scratched' ? 'Scratched' : vr==='rated_after_jump' ? 'Not in our record' : 'Abandoned';
   return { on: !!vr, reason: vr, label };
 }
+// Races with no pick yet, or none at all (payload.no_pick, managers/form_hold.py): kept out of
+// `meetings`, so nothing that reads a pick meets one. This puts them back in card order for the
+// screens that list races. Meetings keep their index; one with only such races goes at the end.
+function shownMeetings(d){
+  const key = x => [x.track, x.country, x.meeting_date].join('|');
+  const out = ((d && d.meetings) || []).map(m => Object.assign({}, m, { races: (m.races||[]).slice() }));
+  ((d && d.no_pick) || []).forEach(r => {
+    let m = out.find(x => key(x) === key(r));
+    if (!m) out.push(m = { track:r.track, country:r.country, condition:r.condition, meeting_date:r.meeting_date, races:[] });
+    m.races.push(r);
+  });
+  const no = r => parseInt(String(r.race_no).replace(/\D/g,''), 10) || 0;
+  if (((d && d.no_pick) || []).length) out.forEach(m => m.races.sort((a,b) => no(a) - no(b)));
+  return out;
+}
+const HOLD_LABEL = { held:'Waiting for form', no_selection:'No selection' };
+const HOLD_NOTE = {
+  held:'Not enough form for this race yet, so it has no pick. If the form arrives in time we rate it then; if not, it closes 60 minutes before the start with no selection.',
+  no_selection:'Insufficient Data - No Selection. This race is not counted in our win, place or exotic rates.' };
+function lateNote(clock, day){ return `Form arrived late: rated and locked at ${raceTimeTagged({ time: clock }, day)}, using the prices and scratchings at that time.`; }
+const NO_FORM_NOTE = 'This race was rated without full form.';
+function noFormLine(x){ return x ? `${x.picks} of these picks ${x.picks===1?'was':'were'} rated without full form.${x.rest_scored ? ` Leaving ${x.picks===1?'it':'them'} out: ${x.rest_wins} winner${x.rest_wins===1?'':'s'} from ${x.rest_scored} pick${x.rest_scored===1?'':'s'}, ${x.rest_pct}%.` : ''}` : ''; }
 function liveBestBets(data){ return bestBets(data).filter(x => !raceVoid(x.r).on); }
 function meetingBB(m){ return (m.races||[]).filter(r => r.pick && r.pick.best_bet && !raceVoid(r).on).length; }
 
@@ -1287,8 +1307,10 @@ function nextRace(d){
   // Darwin race at 00:30 NZ on the NEXT day counts down properly instead of
   // reading as the earliest race of today and already gone. A race without one
   // (older data) is read as before: today's NZ date plus its NZ clock time.
+  // A race still waiting for its form is a race to come; one closed without a pick is not ours.
   const now = nzNow(), real = Date.now(); let best = null;
-  (d && d.meetings || []).forEach(m => (m.races||[]).forEach(r => {
+  shownMeetings(d||{}).forEach(m => (m.races||[]).forEach(r => {
+    if (r.hold === 'no_selection') return;
     const st = (r.start_time||'').slice(0,5);
     let ms = NaN, tag = '';
     const at = r.start_at ? Date.parse(r.start_at) : NaN;
@@ -1317,7 +1339,7 @@ function meetingNext(m, nowMs){
   const now = nowMs == null ? Date.now() : nowMs;
   for (const r of ((m && m.races) || [])){
     const v = String(r.void_reason||'').toLowerCase();
-    if (r.abandoned || v === 'abandoned' || v === 'transferred') continue;
+    if (r.abandoned || v === 'abandoned' || v === 'transferred' || r.hold === 'no_selection') continue;
     const ms = raceMs(r, shownDay());
     if (!isNaN(ms) && ms >= now) return { race: r, ms };
   }
@@ -1344,7 +1366,7 @@ function latestResultTrack(res, dateISO){
 function meetingLanding(m){
   const races = ((m && m.races) || []).filter(r => {
     const v = String(r.void_reason||'').toLowerCase();
-    return !r.abandoned && v !== 'abandoned' && v !== 'transferred';
+    return !r.abandoned && v !== 'abandoned' && v !== 'transferred' && r.hold !== 'no_selection';
   });
   const now = nzNow(), real = Date.now(); let timed = 0, last = null;
   for (const r of races){
@@ -1385,7 +1407,7 @@ function tickCountdown(){
   el.setAttribute('data-race', nr.r.race_no);
   el.innerHTML = `<div class="cd-live"><span class="cd-dot"></span>Next race</div>
     <div class="cd-mid"><div class="cd-where">${esc(nr.m.track)} · ${esc(nr.r.race_no)}</div>
-      ${p.horse ? `<div class="cd-pick">Our pick: <b>#${esc(p.number||'')} ${esc(p.horse)}</b></div>` : ''}</div>
+      ${p.horse ? `<div class="cd-pick">Our pick: <b>#${esc(p.number||'')} ${esc(p.horse)}</b></div>` : ''}${nr.r.hold ? `<div class="cd-pick">${HOLD_LABEL.held}</div>` : ''}</div>
     <div class="cd-clock"><div class="cd-t tnum">${cdText(ms)}</div><div class="cd-jump tnum">jumps ${esc(nr.st)}</div></div>`;
 }
 
@@ -1499,7 +1521,7 @@ function renderHome(){
   h += `<div class="hero-band">
     <div class="hb-kicker">★ ${bb.length} Top Pick${bb.length===1?'':'s'} today</div>
     <div class="hb-title">Today's Picks</div>
-    <div class="hb-date tnum">${esc(prettyDate(d.date))} · ${d.meeting_count||d.meetings.length} meetings · backed by evidence</div>
+    <div class="hb-date tnum">${esc(prettyDate(d.date))} · ${(d.no_pick||[]).length ? shownMeetings(d).length : (d.meeting_count||d.meetings.length)} meetings · backed by evidence</div>
     <div class="hb-mark">${LOGO}</div>
     <div class="checker"></div>
   </div>`;
@@ -1520,7 +1542,7 @@ function renderHome(){
   }
 
   h += `<div class="eyebrow">All meetings</div><div class="m-list" data-mlist>`;
-  meetingsInOrder(d.meetings).forEach(({ m, i, next }) => {
+  meetingsInOrder(shownMeetings(d)).forEach(({ m, i, next }) => {
     const nb = meetingBB(m);
     h += `<button class="m-card" data-meeting="${i}">
       <span class="m-flag ${(m.country||'')==='NZ'?'nz':'aus'}">${esc(m.country||'')}</span>
@@ -1546,7 +1568,7 @@ function renderHome(){
 
 /* -------------------------------------------------- render: meeting */
 function renderMeeting(idx, focusRace){
-  const m = state.data.meetings[idx];
+  const m = shownMeetings(state.data)[idx];
   if (!m){ state.view = {name:'home'}; return renderHome(); }
   let h = topBar();
   h += '<div class="fade">';
@@ -1560,7 +1582,7 @@ function renderMeeting(idx, focusRace){
   if ((m.races||[]).length > 1){
     const nx = meetingNext(m);
     h += `<nav class="race-nav" aria-label="Races">${(m.races||[]).map(r =>
-      `<button class="rn-btn${nx && nx.race.race_no === r.race_no ? ' next' : ''}${raceVoid(r).on ? ' void' : ''}" data-jump="${esc(r.race_no)}">${esc(String(r.race_no).replace(/^R/i, 'R'))}</button>`).join('')}</nav>`;
+      `<button class="rn-btn${nx && nx.race.race_no === r.race_no ? ' next' : ''}${raceVoid(r).on || r.hold === 'no_selection' ? ' void' : ''}" data-jump="${esc(r.race_no)}">${esc(String(r.race_no).replace(/^R/i, 'R'))}</button>`).join('')}</nav>`;
   }
   h += '<div class="r-list">';
   (m.races||[]).forEach(r => { h += raceCard(r, m); });
@@ -1614,9 +1636,16 @@ function whyLines(why){
 }
 
 function raceCard(r, m){
+  if (r.hold) return `<div class="r-card" data-race-no="${esc(r.race_no)}">
+    <div class="r-top">
+      <span class="r-no">${esc(r.race_no)}</span>
+      <span class="r-name">${esc(r.race_name||'')}</span>
+      <span class="r-time tnum">${raceTimeTagged(r, shownDay())}</span>
+    </div>
+    <div class="void-note hold-note"><b>${HOLD_LABEL[r.hold]||HOLD_LABEL.held}</b><br>${HOLD_NOTE[r.hold]||HOLD_NOTE.held}</div>
+  </div>`;
   const p = r.pick || {};
   const best = !!p.best_bet;
-  const val = !best && isValue(r.verdict);
   const tier = gradeTier(p.confidence);
   const whys = (r.why||[]).slice(0,2);
   // One rule for every screen (raceVoid): abandoned / transferred meeting, or our pick scratched.
@@ -1630,6 +1659,7 @@ function raceCard(r, m){
     </div>
     ${v.reason==='scratched' ? scratchBanner(r) : ''}
     ${rvoid && v.reason!=='scratched' ? `<div class="void-note">${v.reason==='transferred' ? 'This race was transferred — it doesn’t count toward our win, place or exotic rates.' : v.reason==='scratched' ? '' : v.reason==='rated_after_jump' ? 'Not in our record: our pick was rated after the jump — it doesn’t count toward our win, place or exotic rates.' : 'This race was abandoned — it doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
+    ${r.locked_late ? `<div class="void-note hold-note">${lateNote(r.locked_late, shownDay())}</div>` : ''}
     ${r.data_flag ? `<div class="dflag"><span class="dflag-b">👁 ${esc(r.data_flag.label)}</span><span class="dflag-n">${esc(r.data_flag.note)}</span></div>` : ''}
     <div class="r-runner">
       <div class="saddle tnum">${esc(p.number)}</div>
@@ -1637,7 +1667,6 @@ function raceCard(r, m){
         <div class="r-horse">${esc(p.horse)}</div>
         <div class="r-tags">
           ${best ? '<span class="tag best">★ Top Pick</span>' : ''}
-          ${val ? '<span class="tag value">Value</span>' : ''}
           ${p.firming ? '<span class="money-chip">💰 Money coming</span>' : ''}
           ${p.confidence_band ? `<span class="tag band-${esc(p.confidence_band.level)}">${esc(p.confidence_band.label)}</span>` : ''}
           <span class="r-time tnum" style="align-self:center">${esc(r.distance||'')}</span>
@@ -1995,13 +2024,14 @@ function resRow(r){
   const p1 = (r.placings||[])[0];
   let badge;
   if (r.void) badge = '<span class="badge void">' + (r.void_reason==='rated_after_jump'?'Not in our record':r.void_reason==='abandoned'?'Abandoned':r.void_reason==='transferred'?'Transferred':'Scratched') + '</span>';
+  else if (r.no_selection) badge = '<span class="badge void">' + HOLD_LABEL.no_selection + '</span>';
   else if (won && p1 && p1.win_div) badge = `<span class="badge won">WON $${(+p1.win_div).toFixed(2)}</span>`;
   else if (won) badge = '<span class="badge won">WON</span>';
   else if (r.outcome === 'placed') badge = '<span class="badge placed">▲ placed</span>';
   else if (r.settled) badge = '<span class="badge missed">missed</span>';
   else badge = raceStarted(r) ? '<span class="badge pending">awaiting result</span>' : '<span class="badge pending">upcoming</span>';
   let t4 = '';
-  if (r.settled && !r.void){
+  if (r.settled && !r.void && !r.no_selection){
     // Winner coverage only (Grant, 28 Dec): "Top 4 placed" is gone, not a meaningful measure.
     // Our pick won: the chip would only repeat it. Our pick missed but the winner was
     // in our top 4: say exactly that, not "won" beside "missed" (review item 18).
@@ -2014,6 +2044,8 @@ function resRow(r){
     <div class="res-head"><span class="res-where">${esc(r.race_no)}</span><span class="res-time tnum">${esc(raceTime({ time: r.time }, resultsDay()))}</span>${badge}${t4}</div>
     ${r.pick ? `<div class="res-pick">Our pick: <b>${esc(r.pick)}</b>${r.best_bet?' <span class="star">★</span>':''}</div>` : ''}
     ${r.void ? `<div class="res-note" style="color:var(--muted);font-size:12.5px;margin-top:4px">${r.void_reason==='rated_after_jump'?'Not in our record: rated after the jump — it doesn’t count toward our win, place or exotic rates.':r.void_reason==='abandoned'?'This race was abandoned — it doesn’t count toward our win, place or exotic rates.':r.void_reason==='transferred'?'This race was transferred — it doesn’t count toward our win, place or exotic rates.':'Our pick was scratched — this race doesn’t count toward our win, place or exotic rates.'}</div>` : ''}
+    ${r.no_selection || r.locked_late ? `<div class="res-note" style="color:var(--muted);font-size:12.5px;margin-top:4px">${r.no_selection ? HOLD_NOTE.no_selection : lateNote(r.locked_late, resultsDay())}</div>` : ''}
+    ${r.no_form ? `<div class="res-note" style="color:var(--muted);font-size:12.5px;margin-top:4px">${NO_FORM_NOTE}</div>` : ''}
     ${r.settled && (r.placings||[]).length ? `<div class="res-div">${
       r.placings.map(p => `${p.pos}. #${esc(p.number)} ${esc(p.horse)}${p.win_div?` $${(+p.win_div).toFixed(2)}`:(p.place_div?` ($${(+p.place_div).toFixed(2)})`:'')}`).join(' &nbsp;·&nbsp; ')
     }${r.exotic_divs && r.exotic_divs.Trifecta ? ` &nbsp;·&nbsp; Trifecta $${(+r.exotic_divs.Trifecta).toFixed(2)}` : ''}${r.exotic_divs && r.exotic_divs['First Four'] ? ` &nbsp;·&nbsp; First 4 $${(+r.exotic_divs['First Four']).toFixed(2)}` : ''}</div>` : ''}
@@ -2070,6 +2102,8 @@ function renderResults(){
     state.resAuto = today;
     if (prev){ pickDay(prev); return; }
   }
+  if (sb && sb.no_form) h += `<div class="tmr-note">${noFormLine(sb.no_form)}</div>`;
+  if (sb && sb.no_selection) h += `<div class="tmr-note">No selection: ${sb.no_selection} race${sb.no_selection===1?'':'s'}, due to insufficient data. Not counted in our figures.</div>`;
   if (!res.length){
     h += `<div class="banner"><span>⏳</span><div>Results appear here as each race settles through the day.</div></div>`;
     h += legal() + '</div>' + navBar();
@@ -2173,6 +2207,16 @@ function levelStakesBlock(ls){
     <div class="tmr-note">Every published pick is counted, losers included: $${ls.stake||1} on each at the ${esc(ls.price_source||'TAB win dividend')}. A pick that was scratched or whose race was abandoned is left out, as on the scoreboard. Figures run to ${esc(prettyDate(ls.to))}. ${esc(ls.note||"Past results don't predict future results.")}</div>`;
 }
 
+// What the 7 and 30 day rates leave out, one line each, only when there is something to say.
+function trailNotes(sb){
+  const out = [];
+  [['30', sb.t30], ['7', sb.t7]].forEach(([days, t]) => {
+    if (t && t.no_selection) out.push(`Last ${days} days: no selection in ${t.no_selection} race${t.no_selection===1?'':'s'}, due to insufficient data. Not counted in our figures.`);
+    if (t && t.no_form) out.push(`Last ${days} days: ${noFormLine(t.no_form)}`);
+  });
+  return out;
+}
+
 function renderWinners(){
   const d = state.data, sb = d.scoreboard, y = d.yesterday, wk = d.week;
   const todayLive = dayHasScored(sb);
@@ -2201,6 +2245,7 @@ function renderWinners(){
       ${(sb.t30||{}).avg_win_price ? `<div class="win-line"><span>Last 30 days — average TAB price of our winners</span><b class="tnum">$${(+sb.t30.avg_win_price).toFixed(2)}</b></div>` : ''}
       ${(+sb.avg_price > 0) ? `<div class="win-line"><span>Average winning price today</span><b class="tnum">$${(+sb.avg_price).toFixed(2)}</b></div>` : ''}
     </div>`;
+    h += trailNotes(sb).map(t => `<div class="tmr-note">${t}</div>`).join('');
   }
   // Members only: the level-stakes record is in the paid data alone (Blair, 28 Dec 2026), so it
   // shows only to a signed-in member, and never on the public data.
@@ -2553,7 +2598,7 @@ document.addEventListener('click', async (e) => {
   else if (t.hasAttribute('data-meeting')) {
     const i = +t.getAttribute('data-meeting');
     state.view = { name:'meeting', idx:i };
-    renderMeeting(i, meetingLanding(state.data && state.data.meetings && state.data.meetings[i]));
+    renderMeeting(i, meetingLanding(shownMeetings(state.data)[i]));
   }
   else if (t.hasAttribute('data-bestbets')) {
     state.view = { name:'bestbets' };
@@ -2562,7 +2607,7 @@ document.addEventListener('click', async (e) => {
   else if (t.hasAttribute('data-goto')) {
     const track = t.getAttribute('data-goto');
     const race  = t.getAttribute('data-race') || null;
-    const i = (state.data.meetings||[]).findIndex(m => m.track === track);
+    const i = shownMeetings(state.data).findIndex(m => m.track === track);
     if (i >= 0){ state.view = { name:'meeting', idx:i, race:race }; renderMeeting(i, race); }
   }
   else if (t.hasAttribute('data-back')) {
