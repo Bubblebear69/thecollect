@@ -629,8 +629,6 @@ details.guide[open] summary::before{ transform:rotate(90deg); }
   position:relative; overflow:hidden; }
 .win-hero .hb-mark{ position:absolute; right:-10px; bottom:-22px; width:110px; height:110px; opacity:.10; }
 .bb-card{ background:linear-gradient(160deg, rgba(212,175,55,.12), var(--card,#141a22) 55%); }
-.price-pill{ font-weight:800; background:rgba(212,175,55,.14); color:#d4af37;
-  border-radius:999px; padding:3px 10px; font-size:13px; white-space:nowrap; }
 </style>
 
 <script>
@@ -759,7 +757,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "bdc487d899a7";
+const SHELL_VERSION = "872ee67add90";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -1730,13 +1728,14 @@ function renderLanding(){
       <div class="tag">Real winners, picked by the numbers — proven in public, every single day.</div>
     </div>
   </div>`;
-  if (dayHasScored(sb)){
-    h += `<div class="proof">
-      <div class="cell"><div class="n tnum">${sb.wins}</div><div class="l">Winners today</div></div>
-      <div class="cell"><div class="n tnum">${Math.round(sb.win_pct)}%</div><div class="l">Strike rate today</div></div>
-      <div class="cell"><div class="n tnum">${(sb.streaks||{}).winner_days||0}</div><div class="l">Day win streak</div></div>
-    </div>`;
-  }
+  // ONE public strike rate, the last 30 days, worded as on the website's results page (Blair, 1 Jan 2027).
+  // No day's rate and no streak here: a signed-out visitor sees only this screen. Members keep theirs.
+  const t30 = sb.t30 || {};
+  const cells = [];
+  if (dayHasScored(sb)) cells.push(`<div class="cell"><div class="n tnum">${sb.wins}</div><div class="l">Winners today</div></div>`);
+  if (t30.win_pct != null && isFinite(+t30.win_pct))
+    cells.push(`<div class="cell"><div class="n tnum">${(+t30.win_pct).toFixed(1)}%</div><div class="l">win strike rate · last 30 days</div></div>`);
+  if (cells.length) h += `<div class="proof">${cells.join('')}</div>`;
   h += `<div class="sell"><h3>How it works</h3><ul class="why">
     <li>Our engine studies <b>every runner in every race</b> in NZ and Australia — form, class, track patterns, the lot.</li>
     <li>Only the picks that pass <b>every test</b> make your board.</li>
@@ -1746,9 +1745,9 @@ function renderLanding(){
     <li><b>Today's picks</b> — every meeting, with our Top Picks starred</li>
     <li><b>The full race guide</b> — a line on every runner, plus trifecta &amp; first-4 plays</li>
     <li><b>Live results</b> — every race as it finishes, winning prices included</li>
-    <li><b>The scoreboard</b> — strike rates, streaks and the day's biggest winner</li>
+    <li><b>The scoreboard</b> — every result, win or lose, and the day's biggest winner</li>
     ${'' /* Held until the Tomorrow tab is live (Blair, 26 Dec; as in Juan's #412). Approved wording for go-live:
-       <li><b>Tomorrow's early value</b> — our strongest picks for tomorrow, published the evening before</li> */}
+       <li><b>Tomorrow's early picks</b> — our strongest picks for tomorrow, published the evening before</li> */}
   </ul></div>`;
   if (d.free_race && d.free_race.race){
     const fr = d.free_race;
@@ -2262,15 +2261,15 @@ function renderTomorrow(){
   const d = state.data, tm = d.tomorrow || [];
   let h = topBar();
   h += '<div class="fade">';
-  h += `<div class="datehead"><div class="d">Tomorrow</div><div class="c">Early value</div></div>`;
-  h += `<div class="tmr-note">Our strongest early picks at today's fixed price. Early picks are provisional; the final pick locks at 8am local on race day. Early prices move; fixed-odds bets refund if your horse scratches.</div>`;
+  h += `<div class="datehead"><div class="d">Tomorrow</div><div class="c">Early picks</div></div>`;
+  h += `<div class="tmr-note">Our early picks for the next day's racing. Early picks are provisional; the final pick locks at 8am local on race day.</div>`;
   if (!tm.length){
     h += `<div class="banner"><span>🌅</span><div>Tomorrow's early picks are coming soon — today's picks lock at 8am local.</div></div>`;
   } else {
     tm.forEach(t => {
       const when = t.days === 1 ? 'Tomorrow' : `In ${t.days} days`;
       h += `<div class="res-row">
-        <div class="res-head"><span class="res-where">${esc(t.track)} ${esc(t.race_no)}</span><span class="res-time tnum">${when} · ${esc(t.time)}</span><span class="price-pill tnum">$${(+t.price).toFixed(2)}</span></div>
+        <div class="res-head"><span class="res-where">${esc(t.track)} ${esc(t.race_no)}</span><span class="res-time tnum">${when} · ${esc(t.time)}</span></div>
         <div class="res-pick">Our early pick: <b>${esc(t.pick)}</b></div>
       </div>`;
     });
