@@ -157,7 +157,7 @@
     <button class="fbtn" data-f="missed">Didn't place</button>
   </div>
   <div id="board"><p class="muted">Loading the latest results…</p></div>
-  <p class="muted" style="font-size:13px;margin:12px 0 0">If our pick is scratched, the whole race is voided — shown struck through with the field, but not counted toward any of our win, place or exotic strike rates. If one of our picks was rated after the jump, it is marked "Not in our record: rated after the jump", struck through, and left out of every strike rate.</p>
+  <p class="muted" style="font-size:13px;margin:12px 0 0">If our pick is scratched, the whole race is voided — shown struck through with the field, but not counted toward our strike rate. If one of our picks was rated after the jump, it is marked "Not in our record: rated after the jump", struck through, and left out of every strike rate.</p>
   <!-- Public results are the last 7 days only (Blair, 29 Dec 2026). -->
   <p class="muted" id="historyNote" style="font-size:13px;margin:8px 0 0">Day-by-day results here cover the last 7 days. Older days are for members.</p>
 
@@ -223,10 +223,11 @@
     return x.picks+' of these picks '+(x.picks===1?'was':'were')+' rated without full form.'+(x.rest_scored?' Leaving '+(x.picks===1?'it':'them')+' out: '+x.rest_wins+' winner'+(x.rest_wins===1?'':'s')+' from '+x.rest_scored+' pick'+(x.rest_scored===1?'':'s')+', '+x.rest_pct+'%.':'');
   }
 
-  // What the 7 and 30 day rates leave out, one line each, only when there is something to say.
+  // What the 30-day rate leaves out, only when there is something to say. One public strike rate, the last
+  // 30 days (Grant, 31 Dec): no 7-day rate or notes here.
   function trailNotes(sb){
     var out = [];
-    [['30', sb.t30], ['7', sb.t7]].forEach(function(x){
+    [['30', sb.t30]].forEach(function(x){
       var t = x[1]; if(!t) return;
       if(t.no_selection) out.push('Last '+x[0]+' days: no selection in '+t.no_selection+' race'+(t.no_selection===1?'':'s')+', due to insufficient data. Not counted in our figures.');
       if(t.no_form) out.push('Last '+x[0]+' days: '+noFormLine(t.no_form));
@@ -236,17 +237,14 @@
 
   function renderTiles(sb){
     if(!sb){ document.getElementById('tiles').innerHTML=''; return; }
-    var t30 = sb.t30||{}, t7 = sb.t7||{}, streak = sb.streaks||{}, big = sb.biggest||{};
+    var t30 = sb.t30||{}, big = sb.biggest||{};
     var h = '';
     h += tile((t30.win_pct!=null?t30.win_pct.toFixed(1):'—')+'%','win strike rate',
               'last 30 days · '+(t30.scored!=null?t30.scored:(t30.picks||0))+' picks', true);
     // No average winning price, stake, return or profit figure is ever on this page: with picks and
     // strike rate an average price gives our return, so it is for members only (Blair, 28 Dec 2026).
-    h += tile((t30.place_pct!=null?t30.place_pct.toFixed(1):'—')+'%','placed or better',
-              'last 30 days');
-    h += tile((t7.win_pct!=null?t7.win_pct.toFixed(1):'—')+'%','win strike rate',
-              'last 7 days · '+(t7.scored!=null?t7.scored:(t7.picks||0))+' picks');
-    if(streak.winner_days) h += tile(streak.winner_days,'days on end','with at least one winner');
+    // ONE public strike rate, the last 30 days (Grant, 31 Dec). Place and exotic figures are for members.
+    // No winning-days streak either (Blair, 1 Jan 2027): one public figure about our record, the 30-day rate.
     if(big && big.horse && winPrice(big)!=null) h += tile(money(winPrice(big)),'biggest winning price',
               esc(big.horse)+' · '+money(winPrice(big)));
     document.getElementById('tiles').innerHTML = h;
@@ -270,10 +268,7 @@
     }
     var note='';
     if(best.length){
-      var exo = sb.exotics_got||{}, parts=[];
-      if(exo.trifecta) parts.push(exo.trifecta+' trifecta'+(exo.trifecta>1?'s':'')+' from our top 5 boxed');
-      if(exo.first_four) parts.push(exo.first_four+' first-four'+(exo.first_four>1?'s':'')+' from our top 6 boxed');
-      if(parts.length) note += 'Today alone: <b>'+parts.join('</b> and <b>')+'</b>. ';
+      // No exotic counts here: exotic figures are for members (hub, 31 Dec).
       // "every pick above" only makes sense when collects are shown above — stay silent when empty.
       note += 'Prices are the TAB winning price, or the TAB fixed price until it’s in. Every counted pick above was published before the jump — and every loser is on the scoreboard too.';
     }
@@ -324,10 +319,10 @@
         html += '<div class="rr '+c+'">'+
                 '<div class="rr-l">'+
                   '<div class="rr-h">'+esc(r.race_no)+(r.time?' · '+esc(time12(r.time)):'')+'</div>'+
-                  (r.no_selection?'<div class="rr-res">Insufficient Data - No Selection. This race is not counted in our win, place or exotic rates.</div>':'<div class="rr-pick">Our pick: '+esc(r.pick)+'</div>')+
+                  (r.no_selection?'<div class="rr-res">Insufficient Data - No Selection. This race is not counted in our strike rate.</div>':'<div class="rr-pick">Our pick: '+esc(r.pick)+'</div>')+
                   (r.locked_late?'<div class="rr-res">Form arrived late: rated and locked at '+esc(time12(r.locked_late))+' NZ time.</div>':'')+
                   (r.no_form?'<div class="rr-res">This race was rated without full form.</div>':'')+
-                  (r.void?'<div class="rr-res">'+(r.void_reason==='rated_after_jump'?'Not in our record: rated after the jump — it doesn\'t count toward our win, place or exotic rates.':r.void_reason==='abandoned'?'This race was abandoned — it doesn\'t count toward our win, place or exotic rates.':r.void_reason==='transferred'?'This race was transferred — it doesn\'t count toward our win, place or exotic rates.':'Our pick was scratched — this race doesn\'t count toward our win, place or exotic rates.')+'</div>':((res?'<div class="rr-res">'+res+'</div>':'')+ exo))+
+                  (r.void?'<div class="rr-res">'+(r.void_reason==='rated_after_jump'?'Not in our record: rated after the jump — it doesn\'t count toward our strike rate.':r.void_reason==='abandoned'?'This race was abandoned — it doesn\'t count toward our strike rate.':r.void_reason==='transferred'?'This race was transferred — it doesn\'t count toward our strike rate.':'Our pick was scratched — this race doesn\'t count toward our strike rate.')+'</div>':((res?'<div class="rr-res">'+res+'</div>':'')+ exo))+
                 '</div>'+
                 '<div class="badge '+c+'">'+(r.no_selection?'No selection':r.void?(r.void_reason==='rated_after_jump'?'Not in our record':r.void_reason==='abandoned'?'Abandoned':r.void_reason==='transferred'?'Transferred':'Scratched'):outcomeLabel(c))+'</div>'+
                 '</div>';
