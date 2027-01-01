@@ -83,6 +83,10 @@
   .fbtn{ background:var(--card); border:1px solid var(--line); color:var(--muted);
          border-radius:999px; padding:7px 15px; font-size:13px; font-weight:700; cursor:pointer; }
   .fbtn.on{ background:rgba(212,175,55,.14); color:var(--green); border-color:rgba(212,175,55,.4); }
+  .days{ display:flex; gap:8px; flex-wrap:nowrap; overflow-x:auto; margin:4px 0 12px; padding-bottom:6px;
+          border-bottom:1px solid var(--line); -webkit-overflow-scrolling:touch; }
+  .days .fbtn{ flex:0 0 auto; white-space:nowrap; }
+  .daynote{ font-size:13.5px; color:var(--dim); margin:0 0 14px; }
 
   /* meeting + rows */
   .meet{ margin-bottom:26px; }
@@ -106,6 +110,7 @@
   .badge.missed{ background:transparent; color:var(--miss); border:1px solid rgba(255,255,255,.14); }
   .badge.void{ background:rgba(128,128,128,.12); color:var(--faint); border:1px solid var(--line); }
   .rr.void .rr-pick{ text-decoration:line-through; color:var(--faint); }
+  .badge.noresult{ background:rgba(128,128,128,.12); color:var(--faint); border:1px solid var(--line); }
   .rr.missed{ opacity:1; }   /* losers kept at identical weight to winners — brand promise */
 
   .note{ background:linear-gradient(135deg,#07160e,#0c2417 60%,var(--ink2));
@@ -150,6 +155,8 @@
 
 <section style="padding-top:6px"><div class="wrap">
   <h2 id="cardTitle">The latest published card</h2>
+  <div class="days" id="days" role="group" aria-label="Pick a day" style="display:none"></div>
+  <p class="daynote" id="dayNote" style="display:none"></p>
   <div class="filters" id="filters" style="display:none">
     <button class="fbtn on" data-f="all">All</button>
     <button class="fbtn" data-f="won">Winners</button>
@@ -185,6 +192,14 @@
 <script>
 (function(){
   var ALL = [];
+  // Past days (hub, 1 Jan 2027): the page said it covered the last 7 days but only showed today's card.
+  // The days come ONLY from data.json's result_days (7 at most, never a date that isn't listed), and each
+  // past day is read from its public day file (in app/results, one per date). A past day shows counts only
+  // ("N winners from N"): one public strike rate on this page, the 30-day one. Never rendered from the day
+  // files: place, trifecta, first-four or top-4 flags or counts, dividends other than the winner's, or any
+  // rate, return, price average or streak.
+  var DATA = null, DAYS = [], CUR = '', DAYCACHE = {}, FILTER = 'all';
+  var DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
   function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
   function money(v){ return (v==null)?'':'$'+Number(v).toFixed(2); }
@@ -285,10 +300,25 @@
     return c==='won'?'WON':c==='placed'?'PLACED':"DIDN'T PLACE";
   }
 
+  // A past day's void rows usually carry settled:false in the day files (hub, 1 Jan 2027), so they are kept by
+  // void / no_selection, not by settled. A past-day row that is neither settled nor void is shown as "no result
+  // recorded", never dropped. None of these count toward anything.
+  function rowClass(r){
+    if(r.void || r.no_selection) return 'void';
+    if(r._noresult) return 'noresult';
+    return outcomeClass(r.outcome);
+  }
+  function pastRows(rows){
+    return (rows||[]).map(function(r){
+      if(r.settled || r.void || r.no_selection) return r;
+      var o = {}; for(var k in r) o[k] = r[k]; o._noresult = true; return o;
+    });
+  }
   function renderBoard(filter){
+    filter = filter || FILTER;
     var groups = {}, order = [];
     ALL.forEach(function(r){
-      var c = (r.void||r.no_selection) ? 'void' : outcomeClass(r.outcome);
+      var c = rowClass(r);
       if(filter && filter!=='all' && c!==filter) return;
       var key = r.track||'';
       if(!groups[key]){ groups[key]=[]; order.push(key); }
@@ -302,7 +332,7 @@
     order.forEach(function(track){
       html += '<div class="meet"><div class="meet-h"><b>'+esc(track)+'</b></div>';
       groups[track].forEach(function(r){
-        var c = (r.void||r.no_selection) ? 'void' : outcomeClass(r.outcome);
+        var c = rowClass(r);
         var p = r.placings||[];
         var res='';
         if(p.length){
@@ -322,9 +352,10 @@
                   (r.no_selection?'<div class="rr-res">Insufficient Data - No Selection. This race is not counted in our strike rate.</div>':'<div class="rr-pick">Our pick: '+esc(r.pick)+'</div>')+
                   (r.locked_late?'<div class="rr-res">Form arrived late: rated and locked at '+esc(time12(r.locked_late))+' NZ time.</div>':'')+
                   (r.no_form?'<div class="rr-res">This race was rated without full form.</div>':'')+
+                  (r._noresult?'<div class="rr-res">No result was recorded for this race — it doesn\'t count toward our strike rate.</div>':'')+
                   (r.void?'<div class="rr-res">'+(r.void_reason==='rated_after_jump'?'Not in our record: rated after the jump — it doesn\'t count toward our strike rate.':r.void_reason==='abandoned'?'This race was abandoned — it doesn\'t count toward our strike rate.':r.void_reason==='transferred'?'This race was transferred — it doesn\'t count toward our strike rate.':'Our pick was scratched — this race doesn\'t count toward our strike rate.')+'</div>':((res?'<div class="rr-res">'+res+'</div>':'')+ exo))+
                 '</div>'+
-                '<div class="badge '+c+'">'+(r.no_selection?'No selection':r.void?(r.void_reason==='rated_after_jump'?'Not in our record':r.void_reason==='abandoned'?'Abandoned':r.void_reason==='transferred'?'Transferred':'Scratched'):outcomeLabel(c))+'</div>'+
+                '<div class="badge '+c+'">'+(r._noresult?'No result recorded':r.no_selection?'No selection':r.void?(r.void_reason==='rated_after_jump'?'Not in our record':r.void_reason==='abandoned'?'Abandoned':r.void_reason==='transferred'?'Transferred':'Scratched'):outcomeLabel(c))+'</div>'+
                 '</div>';
       });
       html += '</div>';
@@ -332,39 +363,128 @@
     document.getElementById('board').innerHTML = html;
   }
 
+  function dayLabel(day){
+    if(DATA && day===DATA.date) return 'Today';
+    try{ return nzDay(day+'T12:00:00+13:00'); }catch(e){ return day; }
+  }
+  function counted(rows){
+    return rows.filter(function(r){ return r.settled && !r.void && !r.no_selection; });
+  }
+  // Counts only, from the rows themselves: never a rate (one public strike rate, the 30-day one).
+  function countLine(rows){
+    var c = counted(rows), w = c.filter(function(r){ return outcomeClass(r.outcome)==='won'; }).length;
+    if(!c.length) return '';
+    return w+' winner'+(w===1?'':'s')+' from '+c.length+' counted race'+(c.length===1?'':'s')+'.';
+  }
+  function renderDays(){
+    var el = document.getElementById('days');
+    if(DAYS.length < 2){ el.style.display='none'; return; }
+    el.innerHTML = DAYS.map(function(d){
+      return '<button class="fbtn'+(d===CUR?' on':'')+'" data-day="'+esc(d)+'">'+esc(dayLabel(d))+'</button>';
+    }).join('');
+    el.style.display='flex';
+    var on = el.querySelector('.on');                 // keep the chosen day in view on a phone
+    if(on && on.getBoundingClientRect){
+      var b = on.getBoundingClientRect(), c = el.getBoundingClientRect();
+      if(b.left < c.left || b.right > c.right) el.scrollLeft = Math.max(0, el.scrollLeft + b.left - c.left - 8);
+    }
+  }
+  function setNote(html){
+    var n = document.getElementById('dayNote');
+    n.innerHTML = html || ''; n.style.display = html ? 'block' : 'none';
+  }
+  function showRows(day, rows, note){
+    var past = DATA && day!==DATA.date;
+    // Today's card is unchanged: settled rows only. A past day shows every row (see pastRows).
+    ALL = past ? pastRows(rows) : (rows||[]).filter(function(r){ return r.settled; });
+    var title = day; try{ title = nzDay(day+'T12:00:00+13:00'); }catch(e){}
+    if(day) document.getElementById('cardTitle').textContent = 'Every pick — '+title;
+    setNote([note||'', past ? countLine(rows||[]) : ''].filter(Boolean).join(' '));
+    if(ALL.length){
+      document.getElementById('filters').style.display='flex';
+      document.getElementById('honest').style.display='block';
+      renderBoard();
+    } else {
+      document.getElementById('filters').style.display='none';
+      document.getElementById('board').innerHTML = past
+        ? '<p class="muted">No counted races that day.</p>'
+        : '<p class="muted">Today\'s card goes up as races settle through the day — check back this evening.</p>';
+      document.getElementById('honest').style.display='block';
+    }
+  }
+  function loadFailed(day){
+    ALL = [];
+    document.getElementById('filters').style.display='none';
+    setNote('');
+    document.getElementById('board').innerHTML =
+      '<p class="muted">We couldn\'t load the results for '+esc(dayLabel(day))+'. <a href="#" data-retry="'+esc(day)+'">Try again</a>.</p>';
+  }
+  function showDay(day, note){
+    if(DAYS.indexOf(day) < 0) return;                 // never a date that isn't listed
+    CUR = day; renderDays();
+    if(day === DATA.date){ showRows(day, DATA.results, note); return; }
+    if(DAYCACHE[day]){ showRows(day, DAYCACHE[day].results, note); return; }
+    document.getElementById('filters').style.display='none';
+    setNote('');
+    document.getElementById('board').innerHTML = '<p class="muted">Loading '+esc(dayLabel(day))+'…</p>';
+    fetch('app/results/'+day+'.json',{cache:'no-store'}).then(function(r){
+      if(!r.ok) throw new Error('http '+r.status);
+      return r.json();
+    }).then(function(f){
+      if(!f || !Array.isArray(f.results) || (f.date && f.date!==day)) throw new Error('bad day file');
+      DAYCACHE[day] = f;
+      if(CUR===day) showRows(day, f.results, note);
+    }).catch(function(){ if(CUR===day) loadFailed(day); });
+  }
+
   fetch('app/data.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+    DATA = d;
     renderTiles(d.scoreboard);
     renderCollects(d.week, d.scoreboard);
     var upd='';
     try{ upd = nzWhen(d.generated_at); }catch(e){}
     document.getElementById('updated').textContent =
       'Live from the engine' + (upd?' — updated '+upd:'') +
-      '. Trailing figures roll every day; the card below is the most recent settled meeting.';
+      '. Trailing figures roll every day; pick a day below to see every result from the last 7 days.';
 
-    ALL = (d.results||[]).filter(function(r){ return r.settled; });
-    if(d.date){
-      var dt=d.date; try{ dt=nzDay((d.date||'').slice(0,10)+'T12:00:00+13:00'); }catch(e){}
-      document.getElementById('cardTitle').textContent = 'Every pick — '+dt;
-    }
-    if(ALL.length){
-      document.getElementById('filters').style.display='flex';
-      document.getElementById('honest').style.display='block';
-      renderBoard('all');
+    // Today first, then the listed past days, newest first: 7 days at most.
+    var listed = (d.result_days||[]).filter(function(x){ return typeof x==='string' && DAY_RE.test(x); });
+    DAYS = [];
+    if(d.date && DAY_RE.test(d.date)) DAYS.push(d.date);
+    listed.sort().reverse().forEach(function(x){ if(DAYS.indexOf(x)<0 && (!d.date || x<=d.date)) DAYS.push(x); });
+    DAYS = DAYS.slice(0, 7);
+    if(!DAYS.length){ showRows('', d.results); return; }
+
+    // Early in the day nothing has settled yet: show the latest past day, and say so, so "more on the
+    // results page" in the morning posts is true.
+    var todaySettled = (d.results||[]).some(function(r){ return r.settled; });
+    if(!todaySettled && DAYS.length > 1){
+      showDay(DAYS[1], 'Nothing has settled yet today, so here are the results for '+esc(dayLabel(DAYS[1]))+'. Today\'s go up as races settle.');
     } else {
-      document.getElementById('board').innerHTML =
-        '<p class="muted">The latest card goes up as races settle through the day — check back this evening.</p>';
-      document.getElementById('honest').style.display='block';
+      showDay(DAYS[0]);
     }
   }).catch(function(){
     document.getElementById('board').innerHTML =
       '<p class="muted">Results are loading from the engine — try a refresh in a moment.</p>';
   });
 
+  document.getElementById('days').addEventListener('click', function(e){
+    var b = e.target.closest('[data-day]'); if(!b) return;
+    FILTER = 'all';
+    [].forEach.call(document.querySelectorAll('#filters .fbtn'), function(x){ x.classList.toggle('on', x.getAttribute('data-f')==='all'); });
+    showDay(b.getAttribute('data-day'));
+  });
+  document.getElementById('board').addEventListener('click', function(e){
+    var a = e.target.closest('[data-retry]'); if(!a) return;
+    e.preventDefault();
+    showDay(a.getAttribute('data-retry'));
+  });
   document.getElementById('filters').addEventListener('click', function(e){
     var b = e.target.closest('.fbtn'); if(!b) return;
     [].forEach.call(this.querySelectorAll('.fbtn'), function(x){ x.classList.remove('on'); });
     b.classList.add('on');
-    renderBoard(b.getAttribute('data-f'));
+    FILTER = b.getAttribute('data-f');
+    renderBoard(FILTER);
   });
 })();
 </script>
