@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-02T11:06:52+00:00",
+  "generated_at": "2027-01-02T12:04:11+00:00",
   "status": "result",
   "void": false,
   "void_reason": "",
@@ -619,7 +619,7 @@
     }
   ],
   "result": {
-    "settled_at": "2027-01-02T11:06:52+00:00",
+    "settled_at": "2027-01-02T12:04:11+00:00",
     "placings": [
       {
         "pos": 1,
