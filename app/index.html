@@ -436,7 +436,7 @@
 .msel label{ display:block; font-size:11px; font-weight:800; letter-spacing:.06em;
   text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
 .msel select{ width:100%; padding:12px 13px; border-radius:12px; background:var(--surface);
-  border:1px solid var(--line); color:var(--text); font:inherit; font-size:15px; font-weight:600;
+  border:1px solid var(--line); color:var(--text); font:inherit; font-size:16px; font-weight:600;   /* 16px: under it, iPhone zooms in on tap */
   appearance:none; -webkit-appearance:none;
   background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="%2393A1AE" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg>');
   background-repeat:no-repeat; background-position:right 13px center; }
@@ -530,6 +530,7 @@ details.guide[open] summary::before{ transform:rotate(90deg); }
 .cd-mid{ flex:1; min-width:0; }
 .cd-where{ font-weight:800; font-size:14px; letter-spacing:-.2px; }
 .cd-pick{ font-size:12px; color:var(--muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cd-mid.voided .cd-pick b{ text-decoration:line-through; color:var(--muted,#9bb0a4); }
 .cd-clock{ text-align:right; flex:none; }
 .cd-t{ font-size:21px; font-weight:800; letter-spacing:-.5px; line-height:1; color:var(--accent); }
 .cd-jump{ font-size:11px; color:var(--faint); margin-top:3px; }
@@ -574,7 +575,7 @@ details.guide[open] summary::before{ transform:rotate(90deg); }
 .bbk-run{ font-size:10.5px; font-weight:800; color:var(--turf,#D4AF37); text-transform:uppercase; letter-spacing:.04em; }
 .field textarea{ width:100%; box-sizing:border-box; background:rgba(128,128,128,.1);
   border:1px solid rgba(128,128,128,.3); border-radius:12px; color:inherit;
-  font:inherit; font-size:14px; padding:11px 12px; resize:vertical; }
+  font:inherit; font-size:16px; padding:11px 12px; resize:vertical; }   /* 16px: under it, iPhone zooms in on tap */
 
 /* ---- landing (signed-out) ---- */
 .land-hero{ position:relative; overflow:hidden; text-align:center; border-radius:18px; margin:6px 0 12px; border:1px solid rgba(212,175,55,.18); }
@@ -757,7 +758,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "6752f68cde73";
+const SHELL_VERSION = "40f500ab361f";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -832,6 +833,7 @@ async function refreshIfStale(force){
       }
       return;
     }
+    dropKeyboard();   // a repaint while a box has the keyboard up (see isTextField)
     renderTab(); insertPaywallBanner();
   }
 }
@@ -1115,6 +1117,35 @@ const BUILTIN_DEMO = {
 const $ = (sel) => document.querySelector(sel);
 const app = () => $('#app');
 
+/* iPhone keyboard and the bottom menu bar (tester report, 2 Jan 2027).
+   On an iPhone, tapping a button doesn't take the focus off a text box, so the keyboard is still up
+   when a tap swaps the page. If the box is taken away while the keyboard is up, iOS can keep its
+   keyboard-up view: the bottom menu bar then sits where the top of the keyboard was, over the picks,
+   and the top bar goes off the top of the screen. So put the keyboard away before any page swap,
+   and once no box has the focus, settle the view so the bars go back to the edges. */
+function isTextField(el){
+  if (!el || !el.tagName) return false;
+  const tag = String(el.tagName).toLowerCase();
+  if (tag === 'textarea' || tag === 'select') return true;
+  if (tag !== 'input') return false;
+  const type = String((el.getAttribute && el.getAttribute('type')) || 'text').toLowerCase();
+  return ['checkbox','radio','button','submit','reset','range','color','file','hidden','image'].indexOf(type) < 0;
+}
+function dropKeyboard(){
+  const el = document.activeElement;
+  if (isTextField(el) && typeof el.blur === 'function') el.blur();
+}
+function settleView(){
+  if (isTextField(document.activeElement)) return;      // moved to another box: the keyboard is wanted
+  const vv = window.visualViewport;
+  if (!vv || Math.abs((vv.scale || 1) - 1) > 0.01) return;   // pinch-zoomed on purpose: leave it
+  if (vv.offsetTop > 0.5 || vv.height < window.innerHeight - 1){
+    window.scrollBy(0, 1); window.scrollBy(0, -1);      // a real scroll makes iOS place the bars again
+  }
+}
+document.addEventListener('focusout', () => { setTimeout(settleView, 350); });   // after the keyboard has gone
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { setTimeout(settleView, 350); });
+
 function esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -1290,7 +1321,9 @@ const HOLD_NOTE = {
   no_selection:'Insufficient Data - No Selection. This race is not counted in our win, place or exotic rates.' };
 function lateNote(clock, day){ return `Form arrived late: rated and locked at ${raceTimeTagged({ time: clock }, day)}, using the prices and scratchings at that time.`; }
 const NO_FORM_NOTE = 'This race was rated without full form.';
-function noFormLine(x){ return x ? `${x.picks} of these picks ${x.picks===1?'was':'were'} rated without full form.${x.rest_scored ? ` Leaving ${x.picks===1?'it':'them'} out: ${x.rest_wins} winner${x.rest_wins===1?'':'s'} from ${x.rest_scored} pick${x.rest_scored===1?'':'s'}, ${x.rest_pct}%.` : ''}` : ''; }
+// How many of the figure's picks were rated without full form. What the rate is without them is on
+// the public results page only (Grant, 31 Dec 2026).
+function noFormLine(x){ return x ? `${x.picks} of these picks ${x.picks===1?'was':'were'} rated without full form.` : ''; }
 function liveBestBets(data){ return bestBets(data).filter(x => !raceVoid(x.r).on); }
 function meetingBB(m){ return (m.races||[]).filter(r => r.pick && r.pick.best_bet && !raceVoid(r).on).length; }
 
@@ -1309,6 +1342,8 @@ function nextRace(d){
   const now = nzNow(), real = Date.now(); let best = null;
   shownMeetings(d||{}).forEach(m => (m.races||[]).forEach(r => {
     if (r.hold === 'no_selection') return;
+    const off = raceVoid(r).reason;
+    if (off === 'abandoned' || off === 'transferred') return;   // it never runs, as in meetingNext
     const st = (r.start_time||'').slice(0,5);
     let ms = NaN, tag = '';
     const at = r.start_at ? Date.parse(r.start_at) : NaN;
@@ -1400,11 +1435,11 @@ function tickCountdown(){
     el.innerHTML = `<div class="cd-done">That's the card done for today — full results on the Results tab.</div>`;
     return;
   }
-  const ms = nr.ms, p = nr.r.pick || {};
+  const ms = nr.ms, p = nr.r.pick || {}, v = raceVoid(nr.r);   // void here is our pick only: the race still runs
   el.setAttribute('data-goto', nr.m.track);
   el.setAttribute('data-race', nr.r.race_no);
   el.innerHTML = `<div class="cd-live"><span class="cd-dot"></span>Next race</div>
-    <div class="cd-mid"><div class="cd-where">${esc(nr.m.track)} · ${esc(nr.r.race_no)}</div>
+    <div class="cd-mid${v.on?' voided':''}"><div class="cd-where">${esc(nr.m.track)} · ${esc(nr.r.race_no)}${v.on?` <span class="badge void">${v.label}</span>`:''}</div>
       ${p.horse ? `<div class="cd-pick">Our pick: <b>#${esc(p.number||'')} ${esc(p.horse)}</b></div>` : ''}${nr.r.hold ? `<div class="cd-pick">${HOLD_LABEL.held}</div>` : ''}</div>
     <div class="cd-clock"><div class="cd-t tnum">${cdText(ms)}</div><div class="cd-jump tnum">jumps ${esc(nr.st)}</div></div>`;
 }
@@ -1738,7 +1773,7 @@ function renderLanding(){
   if (cells.length) h += `<div class="proof">${cells.join('')}</div>`;
   h += `<div class="sell"><h3>How it works</h3><ul class="why">
     <li>Our engine studies <b>every runner in every race</b> in NZ and Australia — form, class, track patterns, the lot.</li>
-    <li>Only the picks that pass <b>every test</b> make your board.</li>
+    <li>A pick for each race, and our strongest marked as <b>Top Picks</b>.</li>
     <li>Every result is published, <b>win or lose</b> — the scoreboard never hides a bad day.</li>
   </ul></div>`;
   h += `<div class="sell"><h3>What you get, every race day</h3><ul class="why">
@@ -2548,9 +2583,10 @@ async function boot(){
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-tab],[data-meeting],[data-back],[data-bestbets],[data-settings],[data-theme-toggle],[data-refresh],[data-signin],[data-linkreq],[data-usecode],[data-subscribe],[data-showcode],[data-retry],[data-save-settings],[data-signout],[data-goto],[data-jump],[data-access],[data-bb],[data-bbdel],[data-bbnote],[data-bbnote-save]');
   if (!t) {
-    if (e.target.id === 'scrim') closeSheet();
+    if (e.target.id === 'scrim'){ dropKeyboard(); closeSheet(); }
     return;
   }
+  dropKeyboard();   // before the tap swaps the page: iPhone keeps the keyboard up otherwise (see isTextField)
 
   if (t.hasAttribute('data-jump')) {
     e.preventDefault();

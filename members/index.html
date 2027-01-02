@@ -573,13 +573,13 @@ function btcScoreDay(day){
 /* ---- shareable Collect Card (canvas image) ---- */
 async function collectCard(){
   const d = DATA || {};
-  // pick the day's best bet to feature
+  // pick the day's best bet to feature, never from a void race (raceVoid)
   let feat = null;
   (d.meetings||[]).forEach(m => (m.races||[]).forEach(r => {
-    if (r.pick && r.pick.best_bet && !feat) feat = {m, r};
+    if (r.pick && r.pick.best_bet && !raceVoid(r).on && !feat) feat = {m, r};
   }));
   if (!feat) (d.meetings||[]).forEach(m => (m.races||[]).forEach(r => {
-    if (r.pick && !feat) feat = {m, r}; }));
+    if (r.pick && !raceVoid(r).on && !feat) feat = {m, r}; }));
   const W = 1080, H = 1080, c = document.createElement('canvas');
   c.width = W; c.height = H; const g = c.getContext('2d');
   const grad = g.createRadialGradient(W/2, 380, 80, W/2, 380, 900);
@@ -1044,7 +1044,9 @@ const HOLD_NOTE = {
   no_selection:'Insufficient Data - No Selection. This race is not counted in our win, place or exotic rates.' };
 function lateNote(clock){ return `Form arrived late: rated and locked at ${esc(clock)} NZ time, using the prices and scratchings at that time.`; }
 const NO_FORM_NOTE = 'This race was rated without full form.';
-function noFormLine(x){ return x ? `<p class="sub record-note">${nf(x.picks)} of these picks ${x.picks===1?'was':'were'} rated without full form.${x.rest_scored ? ` Leaving ${x.picks===1?'it':'them'} out: ${nf(x.rest_wins)} winner${x.rest_wins===1?'':'s'} from ${nf(x.rest_scored)} pick${x.rest_scored===1?'':'s'}, ${x.rest_pct}%.` : ''}</p>` : ''; }
+// How many of the figure's picks were rated without full form. What the rate is without them is on
+// the public results page only (Grant, 31 Dec 2026).
+function noFormLine(x){ return x ? `<p class="sub record-note">${nf(x.picks)} of these picks ${x.picks===1?'was':'were'} rated without full form.</p>` : ''; }
 
 function nextToJump(d){
   // upcoming races across all meetings, soonest first, with our pick
@@ -1056,18 +1058,21 @@ function nextToJump(d){
     // NZ midnight is on the next day); older data keeps the card date + clock time.
     const t = r.start_at ? new Date(r.start_at) : new Date(d.date + 'T' + r.start_time);
     if (isNaN(t)) return;
+    const v = raceVoid(r);
+    if (v.reason==='abandoned' || v.reason==='transferred') return;   // it never runs, so it never jumps
     if (t.getTime() > now.getTime() - 120000)   // not long gone
-      rows.push({t, track:m.track, race:r.race_no, pick:r.pick||{}, hold:r.hold});
+      rows.push({t, track:m.track, race:r.race_no, pick:r.pick||{}, hold:r.hold, v});
   }));
   rows.sort((a,b) => a.t - b.t);
   const up = rows.slice(0, 5);
   if (!up.length) return '';
   let h = '<div class="ntj"><div class="ntj-head">⏱ Next to jump — live</div><div class="ntj-row">';
   up.forEach(x => {
+    // A void race here (x.v) has our pick scratched or rated after the jump: it still runs, so it stays, marked as on Today's card.
     const firming = x.pick.firming ? '<span class="ntj-fire live-pulse">💰</span>' : '';
     h += `<div class="ntj-card"><div class="ntj-when" data-jump="${x.t.getTime()}">…</div>
       <div class="ntj-race">${x.track} ${x.race}</div>
-      <div class="ntj-pick">${x.hold ? HOLD_LABEL.held : `#${x.pick.number||''} ${x.pick.horse||''} ${firming}`}</div></div>`;
+      <div class="ntj-pick">${x.hold ? HOLD_LABEL.held : x.v.on ? `<span class="void-name">#${x.pick.number||''} ${x.pick.horse||''}</span> <span class="op-badge ob-void">${x.v.label}</span>` : `#${x.pick.number||''} ${x.pick.horse||''} ${firming}`}</div></div>`;
   });
   return h + '</div></div>';
 }
