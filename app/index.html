@@ -757,7 +757,7 @@ function hasAccess(){
 // Stamped by the publisher at deploy time. When data.json carries a NEWER
 // shell version than the code that's running, the app reloads itself once —
 // so an always-open home-screen app picks up new features without sign-outs.
-const SHELL_VERSION = "872ee67add90";
+const SHELL_VERSION = "6752f68cde73";
 
 // The "race day" the app shows is referenced to ONE zone, so every viewer —
 // NZ, Perth, Sydney, anywhere — agrees with the engine on what "today" is,
@@ -1689,7 +1689,7 @@ function raceCard(r, m){
         <div class="c-main">
           <div class="c-name"><span class="c-saddle tnum">${esc(c.number)}.</span> ${esc(c.horse)}
             <span class="g-chip ${esc(c.tier)}">${esc(c.label)}</span>
-            ${c.promoted?`<span class="c-adj">${esc(c.rating_label||'')}</span>`:''}
+            ${c.promoted&&c.rating_label?`<span class="c-adj">${esc(c.rating_label)}</span>`:''}
             ${c.price?`<span class="c-price tnum">$${(+c.price).toFixed(2)}</span>`:''}</div>
           ${SHOW_TOP34&&(c.top3!=null||c.top4!=null)?`<div class="c-bands">${c.top3!=null?`<span>Top 3 <b>${c.top3}%</b></span>`:''}${c.top4!=null?`<span>Top 4 <b>${c.top4}%</b></span>`:''}</div>`:''}
           ${whyLines(c.why)}
@@ -1742,8 +1742,8 @@ function renderLanding(){
     <li>Every result is published, <b>win or lose</b> — the scoreboard never hides a bad day.</li>
   </ul></div>`;
   h += `<div class="sell"><h3>What you get, every race day</h3><ul class="why">
-    <li><b>Today's picks</b> — every meeting, with our Top Picks starred</li>
-    <li><b>The full race guide</b> — a line on every runner, plus trifecta &amp; first-4 plays</li>
+    <li><b>Today's picks</b> — every meeting. Stars identify selections that meet our higher-confidence criteria.</li>
+    <li><b>The full race guide</b> — a line on every runner, plus our top-rated horses for the first three and first four</li>
     <li><b>Live results</b> — every race as it finishes, winning prices included</li>
     <li><b>The scoreboard</b> — every result, win or lose, and the day's biggest winner</li>
     ${'' /* Held until the Tomorrow tab is live (Blair, 26 Dec; as in Juan's #412). Approved wording for go-live:

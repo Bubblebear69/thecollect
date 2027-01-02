@@ -199,7 +199,7 @@
         (unrated ? '<div class="rt"></div>'
                   : '<div class="rt"><div class="bar"><span style="width:'+clamp(r.rating)+'%"></span></div>'+
                     '<div class="rtn'+(r.promoted?' adj':'')+'">'
-                    +(r.promoted?'<small>'+esc(r.rating_label||'')+'</small> ':'')
+                    +(r.promoted&&r.rating_label?'<small>'+esc(r.rating_label)+'</small> ':'')
                     +(r.rating!=null?Number(r.rating).toFixed(1):'')+'</div></div>')+
         '<div class="nm"></div>'+
       '</div>';

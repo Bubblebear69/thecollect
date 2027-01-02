@@ -205,7 +205,7 @@
     <p class="sub" id="cardSub">Ranked 1 to 24 on our rating. Scroll for the reasoning on each.</p>
   </div>
   <p class="note-above" id="dataNote">Loading the card…</p>
-  <p class="note-above">Prices shown are TAB fixed-odds prices where available. Ratings compare runners within this race only. Every rating includes a capped market adjustment; the label marks the pick the market check lifted to lead the list.</p>
+  <p class="note-above">Prices shown are TAB fixed-odds prices where available. Ratings compare runners within this race only.</p>
   <div class="fhead"><span>#</span><span>Runner</span><span class="rth">Rating</span></div>
   <div class="field" id="field"><div class="rrow"><span class="rk">—</span><div><div class="hz">Loading the field…</div></div><div class="rt"></div></div></div>
 </div></section>
@@ -213,8 +213,8 @@
 <!-- WHAT THE NUMBER MEANS -->
 <section style="padding-top:0"><div class="wrap prose">
   <div class="sec-head"><h2>What the number means</h2></div>
-  <p>The rating is our number for each runner, shown to one decimal, so you can see how far apart they really are rather than just the order they came in. Every rating includes a capped market adjustment, which can move a runner a few points either way. Where our selection is lifted by the market check to lead the list, its rating is shown one point above our top-rated runner and marked "includes market check".</p>
-  <p>It is not a probability. It is not a prediction. It is our rating of how these twenty-four horses stack up against each other on the evidence available this morning, with the capped market check included in every rating.</p>
+  <p>The rating is our number for each runner, shown to one decimal. Every rating brings together form, how the horse suits the race, and the market. Our pick is the horse on top once all of that is in. Our pick always shows the top rating.</p>
+  <p>It is not a probability. It is not a prediction. It is our rating of how these twenty-four horses stack up against each other on the evidence available this morning.</p>
   <p>The Cup is a 3,200 metre handicap with a capacity field. It is, on any honest reading, one of the hardest races of the year to rate. We have published the card anyway, because publishing only the easy ones would make the scoreboard worthless.</p>
 </div></section>
 
@@ -329,10 +329,13 @@
       h += '<div class="rt"></div>';
     } else {
       h += '<div class="rt t-'+tier+'">';
+      // A scratched runner, or a pick struck live after the page loaded (dropLive), shows "—" and no bar:
+      // "Our pick always shows the top rating" (Blair, 30 Dec) must hold for every number on the card.
+      var noRating = scr || dropLive;
       // A market-promoted pick's label sits on the SAME line as its number.
-      h += '<div class="rtn">'+(r.promoted?'<small class="adj">'+esc(r.rating_label||'')+'</small> ':'')
-        +(r.rating!=null?Number(r.rating).toFixed(1):'—')+'</div>';
-      h += '<div class="barw"><div class="barf" style="width:'+clamp(r.rating)+'%"></div></div>';
+      h += '<div class="rtn">'+(!noRating&&r.promoted&&r.rating_label?'<small class="adj">'+esc(r.rating_label)+'</small> ':'')
+        +(!noRating&&r.rating!=null?Number(r.rating).toFixed(1):'—')+'</div>';
+      if(!noRating) h += '<div class="barw"><div class="barf" style="width:'+clamp(r.rating)+'%"></div></div>';
       if(SHOW_TOP34 && !scr && !dropLive){
         var chips=[];
         if(r.top3!=null) chips.push('Top 3 '+r.top3+'%');
